@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="si">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10254b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Siddhartha Central College Ukuwela - Online School Academic Intelligence">
+  <title>Siddhartha School App | Academic Intelligence</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#eef3f9;color:#172743;font:15px system-ui,sans-serif}header{background:#10254b;color:white;padding:18px 28px;display:flex;align-items:center;gap:18px;border-bottom:4px solid #e34e59}header img{width:65px;height:65px;object-fit:contain;background:white;border-radius:10px}h1{font-size:23px;margin:0}small{opacity:.8}nav{background:white;padding:14px;display:flex;gap:7px;flex-wrap:wrap;box-shadow:0 2px 10px #cbd5e1}button,select,input{font:inherit;border:1px solid #cbd5e1;border-radius:7px;padding:9px;color:#18345b;background:white}button{cursor:pointer;background:#173b70;color:white;border:0}button:hover{background:#2869a2}button.secondary{background:#e4edf7;color:#173b70}button.danger{background:#a62e43}main{max-width:1500px;margin:auto;padding:22px}.panel{background:white;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 3px 14px #dbe4ef}.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.kpi{background:#f1f6fc;border-left:4px solid #3b91c5;padding:15px;border-radius:8px}.kpi b{display:block;font-size:28px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th{background:#173b70;color:white}td,th{border:1px solid #d4dfea;padding:7px;text-align:center}td:nth-child(2){text-align:left}tr:nth-child(even){background:#f1f6fb}td input{width:75px;padding:5px}h2,h3{margin-top:0}.bar{display:flex;height:25px;border-radius:5px;overflow:hidden;background:#e3e9f2;min-width:160px}.bar span{display:flex;align-items:center;justify-content:center;color:white;font-size:11px}.muted{color:#64748b}.warn{color:#a62e43}.good{color:#14754b}.cloudStatus{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:9px;margin:0 0 14px;background:#e8f0fa;color:#173b70;font-size:13px}.cloudStatus.success{background:#e5f6ed;color:#14623d}.cloudStatus.error{background:#fff0f0;color:#9c2737}.cloudStatus.local{background:#fff8e6;color:#795300}.cloudRefresh{padding:6px 10px;font-size:12px}.login{max-width:450px;margin:50px auto}.login input{width:100%;margin:8px 0}textarea{font:inherit;width:100%;padding:9px;border:1px solid #ccd5e0;border-radius:6px}footer{text-align:center;padding:18px;color:#64748b}@media(max-width:600px){header{padding:12px 14px;gap:12px}header img{width:52px;height:52px}h1{font-size:18px}main{padding:12px}nav{padding:10px}.panel{padding:14px}}@media print{@page{size:A4 landscape;margin:8mm}body{background:white;font-size:10px}nav,.tools,.noPrint,footer,button{display:none!important}header{padding:5px;color:#111;background:white;border-bottom:1px solid #aaa}header img{width:40px;height:40px}h1{font-size:16px}main{padding:0;max-width:none}.panel{box-shadow:none;padding:5px;margin:4px 0}.scroll{overflow:visible}table{font-size:8px}td,th{padding:3px}th{background:#eee;color:black}.bar,.kpi{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.cards{grid-template-columns:repeat(4,1fr)}.kpi b{font-size:16px}.cloudStatus{display:none!important}}
+  </style>
+  <link rel="stylesheet" href="./v2.css">
+</head>
+<body>
+  <header>
+    <img src="./logo.webp" alt="Siddhartha Central College crest">
+    <div>
+      <h1>සිද්ධාර්ථ මධ්‍ය මහා විද්‍යාලය – උකුවෙල</h1>
+      <small>Academic Intelligence • ONLINE & ANDROID EDITION · V3.2</small>
+    </div>
+  </header>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+  <footer>Created by – DHANUSHKA EREGODA · Online edition preparation</footer>
+  <script src="./zip.js"></script>
+  <script src="./pptxgen.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./cloud-config.js"></script>
+  <script src="./app.js"></script>
+  <script src="./analytics.js"></script>
+  <script src="./v3.js"></script>
+  <script src="./native-bridge.js"></script>
+  <script src="./online.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+node_modules/
+android/.gradle/
+android/local.properties
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+*.jks
+*.keystore
+.env
+.DS_Store
+# Supabase local CLI metadata
+supabase/.temp/
+
+# Local environment secrets
+.env*

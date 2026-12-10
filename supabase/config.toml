@@ -1,0 +1,4 @@
+project_id = "ufhysirwmtglbtrwokwm"
+
+[functions.school-api]
+verify_jwt = true

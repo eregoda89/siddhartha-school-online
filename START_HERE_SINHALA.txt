@@ -1,0 +1,17 @@
+සිද්ධාර්ථ මධ්‍ය මහා විද්‍යාලය – Online Android App V3.2
+
+දැනට සම්පූර්ණයි:
+- Supabase Project URL + Publishable Key configure කර ඇත.
+- SQL setup සාර්ථකව run කර ඇත.
+- admin Auth account සහ school_profiles record එක තහවුරු කර ඇත.
+
+ඊළඟට:
+1. README_SINHALA.md කියවන්න.
+2. Supabase Edge Function school-api deploy කරන්න.
+3. GitHub repository එකට project files upload කරන්න.
+4. GitHub Actions හරහා Web/PWA deploy සහ Android APK build කරන්න.
+
+Admin username: admin
+Password: Supabase Auth account එක සෑදීමේදී ඔබ තෝරාගත් password එක.
+
+Secret / Service Role key කිසිවිටෙක app source code එකට හෝ chat එකට ඇතුළත් නොකරන්න.
