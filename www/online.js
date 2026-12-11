@@ -78,6 +78,7 @@
     if (data && data.error) throw new Error(data.error);
     return data;
   }
+  window.sisCloudInvoke = invokeCloud;
 
   function applyCloudData(result) {
     if (!result || !result.db || !result.profile) throw new Error('Cloud response is incomplete.');
@@ -250,7 +251,7 @@
 
   addUser = async function () {
     if (!cloudSession) return originalAddUser();
-    if (!admin()) return;
+    if (!user || !['admin', 'principal'].includes(user.role)) return;
     const username = $('newuser').value.trim();
     const password = $('newpass').value;
     const role = $('role').value;
@@ -263,7 +264,17 @@
       setCloudStatus('Saving account securely…', 'pending');
       const result = await invokeCloud({
         action: 'create-user',
-        account: { username, password, role, classes: classesAssigned, fullName: username, update: !!existing }
+        account: {
+          username, password, role, classes: classesAssigned,
+          fullName: $('newfull')?.value.trim() || username,
+          staffId: $('newstaff')?.value.trim() || '',
+          phone: $('newphone')?.value.trim() || '',
+          email: $('newemail')?.value.trim() || '',
+          designation: $('newdesignation')?.value.trim() || '',
+          subjects: $('newsubjects')?.value.split(/[;,|]+/).map(x => x.trim()).filter(Boolean) || [],
+          address: $('newaddress')?.value.trim() || '',
+          update: !!existing
+        }
       });
       db.users = result.users || db.users;
       setCloudStatus('Account saved online.', 'success');
@@ -291,7 +302,7 @@
   if (originalCommitTeachers) {
     commitTeachers = async function () {
       if (!cloudSession) return originalCommitTeachers();
-      if (!admin() || !teacherPending) return;
+      if (!user || !['admin', 'principal'].includes(user.role) || !teacherPending) return;
       if (!confirm(`Save ${teacherPending.length} teacher accounts online?`)) return;
       const accounts = teacherPending.map(r => ({
         username: r.name,
@@ -302,6 +313,9 @@
         fullName: r.fullName || r.name,
         phone: r.phone || '',
         email: r.email || '',
+        designation: r.designation || '',
+        subjects: r.subjects || [],
+        address: r.address || '',
         update: !!r.existing
       }));
       try {

@@ -45,6 +45,9 @@ function profileView(row: any) {
     staffId: row.staff_id || '',
     phone: row.phone || '',
     email: row.contact_email || '',
+    designation: row.designation || '',
+    subjects: row.subjects || [],
+    address: row.address || '',
   };
 }
 
@@ -53,9 +56,9 @@ function validateAccount(account: any, bulk = false) {
   const role = String(account?.role || '').toLowerCase();
   const classes = Array.isArray(account?.classes) ? account.classes.filter((x: unknown) => typeof x === 'string') : [];
   if (!/^[a-z0-9._-]{1,48}$/.test(username)) throw new Error('Invalid username. Use English letters, numbers, dot, underscore or hyphen.');
-  if (!['admin', 'teacher', 'assistant'].includes(role)) throw new Error('Invalid account role.');
+  if (!['admin', 'principal', 'class_teacher', 'teacher', 'assistant'].includes(role)) throw new Error('Invalid account role.');
   if (bulk && role === 'admin') throw new Error('Administrator accounts cannot be bulk uploaded.');
-  if (role !== 'admin' && classes.length === 0) throw new Error(`Assign at least one class to ${username}.`);
+  if (role === 'class_teacher' && classes.length === 0) throw new Error(`Assign at least one class to ${username}.`);
   if (classes.some((className: string) => !ALLOWED_CLASSES.includes(className))) throw new Error(`Invalid class assignment for ${username}.`);
   if (account.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(account.email))) throw new Error(`Invalid contact email for ${username}.`);
   if (account.password && String(account.password).length < 6) throw new Error(`Password for ${username} must contain at least 6 characters.`);
@@ -68,7 +71,45 @@ function validateAccount(account: any, bulk = false) {
     staff_id: String(account.staffId || '').trim(),
     phone: String(account.phone || '').trim(),
     contact_email: String(account.email || '').trim(),
+    designation: String(account.designation || '').trim(),
+    subjects: Array.isArray(account.subjects)
+      ? account.subjects.map((x: unknown) => String(x).trim()).filter(Boolean)
+      : String(account.subjects || '').split(/[;,|]+/).map((x: string) => x.trim()).filter(Boolean),
+    address: String(account.address || '').trim(),
   };
+}
+
+function validISODate(value: unknown): string {
+  const date = String(value || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Enter a valid date.');
+  const parsed = new Date(`${date}T12:00:00Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) throw new Error('Enter a valid date.');
+  return date;
+}
+
+function countCalendarDays(fromDate: string, toDate: string): number {
+  const start = new Date(`${fromDate}T12:00:00Z`);
+  const end = new Date(`${toDate}T12:00:00Z`);
+  return Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+}
+
+function countWorkingDays(fromDate: string, toDate: string, holidays: Set<string>): number {
+  const start = new Date(`${fromDate}T12:00:00Z`);
+  const end = new Date(`${toDate}T12:00:00Z`);
+  let count = 0;
+  for (const day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
+    const iso = day.toISOString().slice(0, 10);
+    const weekday = day.getUTCDay();
+    if (weekday !== 0 && weekday !== 6 && !holidays.has(iso)) count++;
+  }
+  return count;
+}
+
+function timeMinutes(value: unknown): number {
+  const time = String(value || '');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('Enter a valid start and end time.');
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
 }
 
 Deno.serve(async (req) => {
@@ -100,10 +141,12 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body?.action || '');
     const isAdmin = profileRow.role === 'admin';
+    const isPrincipal = profileRow.role === 'principal';
+    const isManager = isAdmin || isPrincipal;
 
     const listProfiles = async () => {
       const { data, error } = await service.from('school_profiles')
-        .select('user_id,username,full_name,role,classes,staff_id,phone,contact_email,active')
+        .select('user_id,username,full_name,role,classes,staff_id,phone,contact_email,designation,subjects,address,active')
         .eq('active', true).order('username');
       if (error) throw error;
       return (data || []).map(profileView);
@@ -113,18 +156,9 @@ Deno.serve(async (req) => {
       const { data: state, error } = await service.from('school_state').select('data,revision').eq('id', 'main').single();
       if (error) throw error;
       const schoolDb: any = structuredClone(state.data || {});
-      if (!isAdmin) {
-        const assigned = new Set<string>((profileRow.classes || []) as string[]);
-        for (const [yearKey, yearData] of Object.entries(schoolDb.years || {})) {
-          const classes = (yearData as any)?.classes || {};
-          const filtered: Record<string, unknown> = {};
-          for (const className of assigned) if (classes[className]) filtered[className] = classes[className];
-          (schoolDb.years as any)[yearKey] = { ...(yearData as any), classes: filtered };
-        }
-        schoolDb.users = [profileView(profileRow)];
-      } else {
-        schoolDb.users = await listProfiles();
-      }
+      // Staff can view all classes. Only Admin/Principal receive the staff directory.
+      // Class editing is restricted separately by the save action below.
+      schoolDb.users = isManager ? await listProfiles() : [profileView(profileRow)];
       return json({ db: schoolDb, profile: profileView(profileRow), revision: state.revision });
     }
 
@@ -146,10 +180,11 @@ Deno.serve(async (req) => {
         nextData = structuredClone(incoming);
         // Account credentials are never stored in the school JSON document.
         nextData.users = [];
-      } else {
+      } else if (profileRow.role === 'class_teacher') {
         nextData = structuredClone(current.data || {});
         nextData.years ||= {};
         const assigned = new Set<string>((profileRow.classes || []) as string[]);
+        if (!assigned.size) return json({ error: 'No class has been assigned to this account.' }, 403);
         for (const [yearKey, yearData] of Object.entries(incoming.years || {})) {
           const incomingClasses = (yearData as any)?.classes || {};
           nextData.years[yearKey] ||= { classes: {} };
@@ -158,10 +193,12 @@ Deno.serve(async (req) => {
             if (incomingClasses[className]) nextData.years[yearKey].classes[className] = incomingClasses[className];
           }
         }
-        // Teachers cannot change global school settings, accounts or the active year.
+        // Class teachers cannot change global school settings, accounts or the active year.
         nextData.year = current.data.year;
         nextData.version = current.data.version || 1;
         nextData.users = [];
+      } else {
+        return json({ error: 'This account has view-only access to academic records.' }, 403);
       }
 
       const newRevision = expectedRevision + 1;
@@ -177,8 +214,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'create-user') {
-      if (!isAdmin) return json({ error: 'Only an administrator can manage accounts.' }, 403);
+      if (!isManager) return json({ error: 'Only Admin or Principal can manage accounts.' }, 403);
       const account = validateAccount(body.account, false);
+      if (isPrincipal && account.role === 'admin') return json({ error: 'A Principal cannot create an Administrator account.' }, 403);
       if (account.username === profileRow.username) return json({ error: 'Use Settings to change your own password.' }, 400);
       const { data: existing, error: findError } = await service.from('school_profiles')
         .select('user_id,role').eq('username', account.username).maybeSingle();
@@ -208,10 +246,13 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'bulk-users') {
-      if (!isAdmin) return json({ error: 'Only an administrator can upload teacher accounts.' }, 403);
+      if (!isManager) return json({ error: 'Only Admin or Principal can upload staff accounts.' }, 403);
       const accounts = body.accounts;
       if (!Array.isArray(accounts) || accounts.length < 1 || accounts.length > 500) return json({ error: 'Upload must contain between 1 and 500 accounts.' }, 400);
       const validated = accounts.map((item: any) => ({ original: item, clean: validateAccount(item, true) }));
+      if (isPrincipal && validated.some(x => x.clean.role === 'principal')) {
+        return json({ error: 'Only Admin can create Principal accounts.' }, 403);
+      }
       const usernames = validated.map(x => x.clean.username);
       if (new Set(usernames).size !== usernames.length) return json({ error: 'Duplicate usernames in upload.' }, 400);
       for (const item of validated) {
@@ -250,6 +291,160 @@ Deno.serve(async (req) => {
         }
       }
       return json({ users: await listProfiles() });
+    }
+
+    if (action === 'leave-settings-get') {
+      const [{ data: settings, error: settingsError }, { data: holidays, error: holidaysError }] = await Promise.all([
+        service.from('school_leave_settings').select('day_count_mode').eq('id', 'main').maybeSingle(),
+        service.from('school_holidays').select('holiday_date,label').order('holiday_date'),
+      ]);
+      if (settingsError) throw settingsError;
+      if (holidaysError) throw holidaysError;
+      return json({ settings: settings || { day_count_mode: null }, holidays: holidays || [] });
+    }
+
+    if (action === 'leave-settings-update') {
+      if (!isManager) return json({ error: 'Only Admin or Principal can change leave settings.' }, 403);
+      const mode = String(body?.dayCountMode || '');
+      if (!['calendar_days', 'working_days'].includes(mode)) return json({ error: 'Choose Calendar Days or Working Days.' }, 400);
+      const { error } = await service.from('school_leave_settings').upsert({
+        id: 'main', day_count_mode: mode, updated_by: authData.user.id, updated_at: new Date().toISOString(),
+      }, { onConflict: 'id' });
+      if (error) throw error;
+      return json({ settings: { day_count_mode: mode } });
+    }
+
+    if (action === 'leave-holiday-add') {
+      if (!isManager) return json({ error: 'Only Admin or Principal can manage school holidays.' }, 403);
+      const holidayDate = validISODate(body?.holidayDate);
+      const label = String(body?.label || '').trim().slice(0, 120);
+      const { error } = await service.from('school_holidays').upsert({
+        holiday_date: holidayDate, label, created_by: authData.user.id,
+      }, { onConflict: 'holiday_date' });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === 'leave-holiday-delete') {
+      if (!isManager) return json({ error: 'Only Admin or Principal can manage school holidays.' }, 403);
+      const holidayDate = validISODate(body?.holidayDate);
+      const { error } = await service.from('school_holidays').delete().eq('holiday_date', holidayDate);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === 'leave-list') {
+      let query = service.from('leave_applications').select('*').order('created_at', { ascending: false }).limit(1000);
+      if (!isManager) query = query.eq('user_id', authData.user.id);
+      const { data, error } = await query;
+      if (error) throw error;
+      return json({ applications: data || [] });
+    }
+
+    if (action === 'leave-submit') {
+      if (!['teacher', 'class_teacher', 'assistant'].includes(profileRow.role)) {
+        return json({ error: 'Only teaching staff can submit a leave application.' }, 403);
+      }
+      const leaveType = String(body?.leaveType || '');
+      const category = String(body?.category || '');
+      const fromDate = validISODate(body?.fromDate);
+      const toDate = validISODate(body?.toDate || body?.fromDate);
+      const reason = String(body?.reason || '').trim();
+      if (!['full_day', 'half_day', 'short_leave'].includes(leaveType)) return json({ error: 'Choose a valid leave type.' }, 400);
+      if (!['casual', 'medical', 'duty', 'other'].includes(category)) return json({ error: 'Choose a valid leave category.' }, 400);
+      if (!reason || reason.length > 1000) return json({ error: 'Enter a reason (maximum 1000 characters).' }, 400);
+      if (toDate < fromDate) return json({ error: 'The ending date cannot be before the starting date.' }, 400);
+
+      let durationDays = 0;
+      let durationHours = 0;
+      let halfDaySession: string | null = null;
+      let startTime: string | null = null;
+      let endTime: string | null = null;
+      let shortLeaveMonth: string | null = null;
+      let shortLeaveSlot: number | null = null;
+
+      if (leaveType === 'full_day') {
+        const { data: settings, error: settingsError } = await service.from('school_leave_settings')
+          .select('day_count_mode').eq('id', 'main').maybeSingle();
+        if (settingsError) throw settingsError;
+        const mode = settings?.day_count_mode;
+        if (!['calendar_days', 'working_days'].includes(mode)) {
+          return json({ error: 'The Principal must first select Calendar Days or Working Days in Leave Settings.' }, 400);
+        }
+        if (countCalendarDays(fromDate, toDate) > 62) return json({ error: 'A single leave application cannot exceed 62 calendar days.' }, 400);
+        if (mode === 'calendar_days') {
+          durationDays = countCalendarDays(fromDate, toDate);
+        } else {
+          const { data: holidayRows, error: holidayError } = await service.from('school_holidays')
+            .select('holiday_date').gte('holiday_date', fromDate).lte('holiday_date', toDate);
+          if (holidayError) throw holidayError;
+          durationDays = countWorkingDays(fromDate, toDate, new Set((holidayRows || []).map((x: any) => x.holiday_date)));
+        }
+        if (durationDays < 1) return json({ error: 'The selected date range contains no chargeable leave days.' }, 400);
+      } else if (leaveType === 'half_day') {
+        if (fromDate !== toDate) return json({ error: 'Half Day must be for one date only.' }, 400);
+        halfDaySession = String(body?.halfDaySession || '');
+        if (!['morning', 'afternoon'].includes(halfDaySession)) return json({ error: 'Choose Morning or Afternoon for Half Day.' }, 400);
+        durationDays = 0.5;
+      } else {
+        if (fromDate !== toDate) return json({ error: 'Short Leave must be for one date only.' }, 400);
+        startTime = String(body?.startTime || '');
+        endTime = String(body?.endTime || '');
+        const startMinutes = timeMinutes(startTime);
+        const endMinutes = timeMinutes(endTime);
+        durationHours = (endMinutes - startMinutes) / 60;
+        if (durationHours <= 0) return json({ error: 'The end time must be later than the start time.' }, 400);
+        if (durationHours > 1) return json({ error: 'Short Leave is limited to a maximum of 1 hour.' }, 400);
+        shortLeaveMonth = `${fromDate.slice(0, 7)}-01`;
+        const { data: usedSlots, error: countError } = await service.from('leave_applications')
+          .select('short_leave_slot')
+          .eq('user_id', authData.user.id).eq('leave_type', 'short_leave')
+          .eq('short_leave_month', shortLeaveMonth).in('status', ['pending', 'approved']);
+        if (countError) throw countError;
+        const used = new Set((usedSlots || []).map((x: any) => Number(x.short_leave_slot)));
+        shortLeaveSlot = [1, 2].find(slot => !used.has(slot)) || null;
+        if (!shortLeaveSlot) return json({ error: 'You have already used or requested your two Short Leave occasions for this month.' }, 409);
+      }
+
+      const { data: inserted, error: insertError } = await service.from('leave_applications').insert({
+        user_id: authData.user.id,
+        username: profileRow.username,
+        full_name: profileRow.full_name || profileRow.username,
+        leave_type: leaveType,
+        leave_category: category,
+        from_date: fromDate,
+        to_date: toDate,
+        half_day_session: halfDaySession,
+        start_time: startTime,
+        end_time: endTime,
+        duration_days: durationDays,
+        duration_hours: durationHours,
+        short_leave_month: shortLeaveMonth,
+        short_leave_slot: shortLeaveSlot,
+        reason,
+      }).select('*').single();
+      if (insertError?.code === '23505') return json({ error: 'Both monthly Short Leave occasions have already been requested or approved.' }, 409);
+      if (insertError) throw insertError;
+      const { data: state } = await service.from('school_state').select('revision').eq('id', 'main').maybeSingle();
+      await service.from('school_events').insert({ revision: Number(state?.revision || 1), updated_by: authData.user.id });
+      return json({ application: inserted });
+    }
+
+    if (action === 'leave-review') {
+      if (!isManager) return json({ error: 'Only Principal or Admin can approve/reject leave.' }, 403);
+      const id = String(body?.id || '');
+      const status = String(body?.status || '');
+      const comment = String(body?.comment || '').trim().slice(0, 1000);
+      if (!id || !['approved', 'rejected'].includes(status)) return json({ error: 'Invalid leave review request.' }, 400);
+      const { data: updated, error } = await service.from('leave_applications').update({
+        status, principal_comment: comment, reviewed_by: authData.user.id,
+        reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      }).eq('id', id).eq('status', 'pending').select('*').maybeSingle();
+      if (error) throw error;
+      if (!updated) return json({ error: 'This application has already been reviewed or does not exist.' }, 409);
+      const { data: state } = await service.from('school_state').select('revision').eq('id', 'main').maybeSingle();
+      await service.from('school_events').insert({ revision: Number(state?.revision || 1), updated_by: authData.user.id });
+      return json({ application: updated });
     }
 
     return json({ error: 'Unknown action.' }, 400);

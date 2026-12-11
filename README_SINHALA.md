@@ -1,126 +1,137 @@
-# Siddhartha Central College – Online & Android Edition (V3.2)
+# SIDDHARTHA INFORMATION SYSTEM – SIS V4.0
 
-මෙය ඔබ ලබාදුන් Siddhartha Offline School V3.1 පද්ධතිය පදනම් කරගෙන සකස් කළ Online Web/PWA + Android Capacitor project එකකි.
+මෙය Siddhartha Central College – Ukuwela සඳහා V3.2 Online/Android project එක පදනම් කරගෙන සකස් කළ V4.0 upgrade එකකි. පවතින Marks, Reports, Attendance, Students, Subjects, Presentations, Teacher Tools, Excel upload, backup/restore, PWA සහ Android Capacitor පහසුකම් ආරක්ෂා කර ඇත.
 
-## මේ වන විට සම්පූර්ණ කර ඇති දේ
+## V4.0 තුළ එකතු කළ දේ
 
-- මුල් V3.1 dashboard, marks, reports, attendance, students, subjects, presentations සහ teacher tools ඇතුළත් කර ඇත.
-- Supabase Project URL සහ Publishable Key `www/cloud-config.js` තුළ configure කර ඇත.
-- ඔබ Supabase SQL Editor එකෙන් database setup SQL සාර්ථකව Run කර ඇත.
-- `admin@login.siddhartha.local` Auth user එක නිර්මාණය කර ඇත.
-- එම user සඳහා `school_profiles` හි `username=admin`, `role=admin`, `active=true` profile එක පවතින බව ඔබගේ screenshot එකෙන් තහවුරු කර ඇත.
-- Duplicate profile එකක් නැවත INSERT නොකරන්න. Admin profile එක දැනටමත් තිබේ.
+- Siddhartha Information System branding සහ පාසලේ crest logo එක (Login/Header/PWA icon/Android launcher icon).
+- Principal, Class Teacher, Teacher සහ Assistant roles.
+- සියලු staff users සඳහා පන්ති සියල්ල View Only ලෙස බැලීම.
+- Class Teacher කෙනෙකුට තමන්ට පවරා ඇති පන්තියේ පමණක් Student / Marks / Attendance / Subject data වෙනස් කිරීම.
+- වෙනත් පන්ති සඳහා View Only.
+- Student Information register: DOB, Gender, Parent/Guardian, Contact, Address, Email.
+- Excel/CSV මඟින් Student Bulk Upload.
+- Teacher Information directory.
+- Teacher / Principal accounts සඳහා individual creation සහ Bulk Staff Upload.
+- Leave Application: Full Day, Half Day, Short Leave.
+- Leave Category: Casual, Medical, Duty, Other.
+- Half Day = 0.5 leave day.
+- Short Leave = උපරිම පැය 1ක්; එක් ගුරුවරයෙකුට මාසයකට අවස්ථා 2ක්. Pending සහ Approved requests දෙකම monthly limit එකට ගණනය වේ; Rejected requests ගණනය නොවේ.
+- Principal/Admin Leave Approval: Approve / Reject සහ Comment.
+- Principal Leave Reports: Staff-wise totals, CSV export, Print / Save as PDF.
+- Full Day leave සඳහා Calendar Days හෝ Working Days තෝරාගැනීමේ setting එක. Working Days තෝරාගත් විට සෙනසුරාදා, ඉරිදා සහ Principal විසින් ඇතුළත් කරන School Holidays ඉවත් වේ.
+- Login screen එකේ Remember Username සහ browser password-manager autocomplete. Password එක app localStorage එකේ plain text ලෙස ගබඩා නොකරයි; Supabase Auth session එක device එකේ පවත්වාගනී.
 
-## App එකේ පහසුකම්
-
-- Online username/password login (Supabase Auth).
-- Admin, Teacher සහ Assistant roles.
-- Teacher/Assistant සඳහා පැවරූ පන්ති පමණක් server එකෙන් ලබාදීම.
-- Student, marks, attendance සහ school data එක shared cloud database එකේ තබාගැනීම.
-- Excel/CSV marks upload සහ teacher bulk upload.
-- Excel templates, JSON backup/restore, PowerPoint export සහ PDF print/download.
-- Realtime change signal සහ revision conflict protection.
-- PWA install සහ Capacitor Android APK build workflow.
-
-**සටහන:** Excel/CSV upload එකෙන් marks හෝ teacher accounts import කරයි. ඕනෑම PDF/Word/photo file එකක් cloud file library එකක් ලෙස ගබඩා කිරීම මෙම version එකේ ඇතුළත් නැත. එවැනි file library එකක් අවශ්‍ය නම් Supabase Storage module එක වෙනම එක් කළ යුතුය.
-
-## 1. Supabase Project තොරතුරු
+## දැනට තිබෙන Supabase Project
 
 Project ref: `ufhysirwmtglbtrwokwm`
 
-Project URL සහ Publishable Key දැනටමත් `www/cloud-config.js` තුළ සකසා ඇත. Publishable Key එක client-side app එකේ තිබීම සාමාන්‍ය දෙයකි. **Secret/Service Role Key එක කිසිවිටෙක browser config, APK, GitHub source code හෝ public chat එකකට ඇතුළත් නොකරන්න.**
+Project URL සහ Publishable Key දැනටමත් `www/cloud-config.js` තුළ ඇත. එය නැවත වෙනස් කිරීමට අවශ්‍ය නැත. **Secret / Service Role Key එක කිසිවිටෙක `www/cloud-config.js`, APK හෝ GitHub source එකට ඇතුළත් නොකරන්න.**
 
-## 2. Database තත්ත්වය
+## V4.0 Upgrade එක යෙදවීම
 
-ඔබ SQL setup එක දැනටමත් සාර්ථකව Run කර ඇති නිසා database migration එක නැවත Run කිරීම අවශ්‍ය නැත. Admin profile එකත් දැනටමත් තිබේ. නැවත INSERT කරන්න එපා.
+### 1. පළමුව Backup එකක් ගන්න
 
-තත්ත්වය පරීක්ෂා කිරීමට Supabase → SQL Editor → New Query තුළ `supabase/VERIFY_SETUP.sql` ගොනුවේ SQL එක Run කරන්න. එය read-only query එකකි.
+පවතින app එකේ Admin ලෙස login වී Settings → Download backup භාවිතයෙන් `school-data.json` ලබාගන්න. GitHub repository එකේ දැනට තිබෙන source එකත් තබාගන්න.
 
-## 3. ඉතිරි ප්‍රධාන වැඩය – Edge Function Deploy කිරීම
+### 2. Database migration එක Run කරන්න
 
-Online login එකට සහ cloud database read/write එකට `school-api` Edge Function එක Supabase project එකට deploy කළ යුතුය.
+Supabase Dashboard → SQL Editor → New Query වෙත යන්න.
 
-### ක්‍රමය A – Supabase connection එක ChatGPT තුළ සම්බන්ධ කළ පසු
+`supabase/migrations/002_sis_v4.sql` ගොනුවේ සම්පූර්ණ SQL එක paste කර Run කරන්න.
 
-Supabase integration එක connect කළ පසු project ref `ufhysirwmtglbtrwokwm` වෙත `school-api` function එක deploy කළ හැක. කිසිම Secret/Service Role Key එක chat එකට paste කිරීම අවශ්‍ය නැත.
+**වැදගත්:** `001_online_school.sql` නැවත Run කරන්න එපා. දැනට තිබෙන admin profile එක නැවත INSERT කරන්නත් එපා.
 
-### ක්‍රමය B – ඔබගේ Windows Computer එකෙන් Supabase CLI
+Migration එක:
+- `principal` සහ `class_teacher` roles එකතු කරයි.
+- දැනට `teacher` role එකේ class assignments ඇති accounts `class_teacher` බවට මාරු කරයි; එමගින් පැරණි class editing access එක පවතී.
+- Teacher profile fields එකතු කරයි.
+- Leave applications, leave settings සහ school holidays tables නිර්මාණය කරයි.
 
-1. Project ZIP එක Extract කරන්න.
-2. Extract කළ `Siddhartha_Online_Android` folder එක තුළ Command Prompt / PowerShell විවෘත කරන්න.
-3. Supabase CLI install කර login වන්න. Official guide: https://supabase.com/docs/guides/cli
-4. පහත commands එකින් එක run කරන්න:
+### 3. Updated Edge Function එක Deploy කරන්න
+
+Project root එකේ PowerShell විවෘත කර:
 
 ```powershell
-supabase login
-supabase link --project-ref ufhysirwmtglbtrwokwm
-supabase functions deploy school-api --use-api
+npx.cmd supabase functions deploy school-api --use-api
 ```
 
-Database SQL එක දැනටමත් Run කර ඇති බැවින් `supabase db push` නැවත run කිරීම අවශ්‍ය නැත.
+Deploy එක සාර්ථක වූ පසු Supabase Dashboard → Edge Functions තුළ `school-api` update වී ඇති බව බලන්න.
 
-Deploy වූ පසු Supabase Dashboard → Edge Functions තුළ `school-api` පෙන්විය යුතුය.
+### 4. GitHub Project එක Update කරන්න
 
-## 4. Admin Login
+V4.0 package එක extract කර එහි files/folders ඔබගේ දැනට තිබෙන local project folder එකට copy කරන්න.
 
-- App username: `admin`
-- Supabase Auth email: `admin@login.siddhartha.local`
-- Password: ඔබ Supabase Auth user එක සෑදීමේදී තෝරාගත් password එක.
+- Existing `.git` folder එක මකා නොදමන්න.
+- `www/cloud-config.js` හි තිබෙන Project URL සහ Publishable Key තබාගන්න.
+- `supabase/migrations/001_online_school.sql` නැවත run නොකරන්න.
+- `002_sis_v4.sql` පමණක් අලුතින් run කරන්න.
 
-Password එක app එකට හෝ source code එකට ලියා නැත. එය ආරක්ෂිතව ඔබ ළඟ තබාගන්න.
+PowerShell හි project root එකේ:
 
-## 5. GitHub හරහා Web App සහ APK Build කිරීම
+```powershell
+git status
+git add .
+git commit -m "Upgrade to Siddhartha Information System V4.0"
+git push origin main
+```
 
-මෙම project එකේ GitHub Actions workflows ඇතුළත් කර ඇත:
+### 5. Android APK Build කරන්න
 
-- `.github/workflows/github-pages.yml` – Web/PWA deploy.
-- `.github/workflows/android-apk.yml` – Android debug APK build.
-- `.github/workflows/deploy-supabase.yml` – Supabase Edge Function deploy (GitHub Secret එකක් අවශ්‍යයි).
+GitHub repository → Actions → **Build Android APK** වෙත යන්න.
 
-### GitHub upload
+Workflow එක Android project එක generate කළ පසු `scripts/apply-android-icons.mjs` මඟින් පාසල් Logo එක Android launcher icon එකට යොදයි. අලුත් workflow run එක සාර්ථක වූ පසු Artifacts යටතේ `Siddhartha-School-App-Android-APK` download කර phone එකට install කරන්න.
 
-1. GitHub හි repository එකක් සාදන්න. Free hosting භාවිතා කිරීමට public repository එකක් තෝරාගත හැක; source code එකේ student records හෝ Secret/Service Role Key නැති බව තහවුරු කරන්න.
-2. ZIP එක Extract කර එහි ඇතුළත ඇති සියලු files/folders repository එකේ root වෙත upload කරන්න.
-3. Default branch එක `main` විය යුතුය.
-4. Repository → Settings → Pages → Build and deployment → Source = **GitHub Actions** තෝරන්න.
-5. Actions tab එකේ workflows සක්‍රිය කර `Deploy web/PWA edition` සහ `Build Android APK` run වීමට ඉඩ දෙන්න.
-6. Android APK build එක සාර්ථක වූ පසු Actions → Build Android APK → Artifacts යටතේ `Siddhartha-School-App-Android-APK` download කරන්න.
+PWA එක GitHub Pages workflow එකෙන් update වේ. Android app එකේ පැරණි cached version එකක් පෙනේ නම් app එක close කර නැවත open කරන්න; අවශ්‍ය නම් අලුත් APK එක install කරන්න.
 
-### Supabase auto-deploy workflow (විකල්ප)
+## Role සහ Permission Rules
 
-`.github/workflows/deploy-supabase.yml` workflow එක ක්‍රියාත්මක කිරීමට GitHub repository → Settings → Secrets and variables → Actions තුළ `SUPABASE_ACCESS_TOKEN` නමින් Supabase Personal Access Token එකක් save කරන්න. Token එක source code එකට හෝ chat එකට දාන්න එපා.
+| Role | View all classes | Edit academic class data | Manage accounts | Leave approval |
+|---|---:|---:|---:|---:|
+| Admin | Yes | All classes | Yes | Yes |
+| Principal | Yes | No | Yes (not Admin accounts) | Yes |
+| Class Teacher | Yes | Assigned classes only | No | No |
+| Teacher | Yes | No | No | No |
+| Assistant | Yes | No | No | No |
 
-## 6. Android App එක Install කිරීම
+Principal/Admin account creation සහ Bulk Staff Upload භාවිතයෙන් `principal`, `class_teacher`, `teacher`, `assistant` accounts සාදන්න පුළුවන්. `class_teacher` role එකට අවම වශයෙන් එක් class assignment එකක් අවශ්‍යයි.
 
-APK artifact එක download කර Android phone එකට යවන්න. File එක open කර install කරන්න. Android විසින් “Install unknown apps” අවසරය ඉල්ලුවහොත් ඔබගේම build artifact එක බව තහවුරු කර browser/file manager එකට අවසර දෙන්න.
+## Leave Management Rules
 
-මෙම workflow එක debug/test APK එකක් නිර්මාණය කරයි. Play Store release සඳහා signed release build සහ Play Console registration අවශ්‍ය වේ.
+- Full Day: From Date සහ To Date අනුව ස්වයංක්‍රීයව ගණනය වේ. Submit කිරීමට පෙර Principal/Admin විසින් Leave Settings තුළ Calendar Days හෝ Working Days තෝරා තිබිය යුතුය.
+- Half Day: එක් දිනයක්, Morning හෝ Afternoon; 0.5 day.
+- Short Leave: එක් දිනයක්; Start Time සහ End Time; උපරිම පැය 1; මාසයකට occasions 2.
+- Short Leave monthly allowance එක Pending + Approved requests ගණනය කරයි. Rejected request එකක් allowance එකෙන් ඉවත් වේ.
+- Leave Category: Casual / Medical / Duty / Other.
+- Application එක submit කළ පසු Principal/Admin Leave Approval screen එකෙන් Approve / Reject කළ හැක.
+- Working Days mode එක භාවිතා කරන්නේ නම් අදාළ පාසල් නිවාඩු දිනයන් Leave Settings තුළ ඇතුළත් කරන්න.
 
-## 7. පරණ Local දත්ත Online වෙත ගෙන යාම
+## පරීක්ෂා කළ යුතු දේ
 
-පැරණි V3.1 app එකේ browser localStorage තුළ සැබෑ දත්ත තිබේ නම්:
+1. Admin සහ Principal login.
+2. Principal account එකක් create කිරීම.
+3. Class Teacher account එකක් class assignment සමඟ create කිරීම.
+4. Class Teacher ට තමන්ගේ පන්තියේ student එකක් add/edit/delete කළ හැකිදැයි බලන්න.
+5. වෙනත් පන්තියක් තෝරා edit controls නොමැති බව තහවුරු කරන්න.
+6. Student Excel/CSV bulk upload.
+7. Teacher/Principal account bulk upload.
+8. Full Day, Half Day සහ Short Leave application.
+9. Short Leave එක පැය 1 ඉක්මවූ විට reject වීම සහ මාසයකට තුන්වැනි request එක reject වීම.
+10. Principal approval, leave reports, CSV export සහ Print / Save as PDF.
+11. Existing Marks, Attendance, Reports සහ backup/restore වැඩ කරන බව තහවුරු කරන්න.
 
-1. පැරණි app එකෙන් Settings → Download backup තෝරා `school-data.json` ලබාගන්න.
-2. Online app එකට `admin` ලෙස login වන්න.
-3. Settings → Restore backup වෙත ගොස් JSON file එක upload කරන්න.
-4. `Backup restored to the online database` status එක පෙන්වන බව තහවුරු කරන්න.
+## තවම තහවුරු කළ යුතු පාසල් තීරණය
 
-Backup එකේ පැරණි local usernames/passwords තිබුණත් ඒවා Supabase Auth accounts බවට ස්වයංක්‍රීයව පත් නොවේ. Online teacher accounts Admin විසින් app එකේ Accounts / Teacher Bulk Upload හරහා නැවත සාදන්න.
+Full Day leave සඳහා Calendar Days ද Working Days ද භාවිතා කළ යුතුද යන්න Principal → Leave Settings තුළ තෝරාගත යුතුය. Working Days mode එකේදී සති අන්ත සහ ඇතුළත් කළ පාසල් නිවාඩු දින ඉවත් වේ.
 
-## 8. පරීක්ෂා කළ යුතු දේ
+## Project Checks
 
-- Admin `admin` username එකෙන් login වීම.
-- Cloud status එක `Connected — school data is online.` වීම.
-- Test class එකක test student/marks ඇතුළත් කර Save වීම.
-- දෙවන browser/device එකකින් login වී data update වීම.
-- Excel/CSV upload සහ JSON backup/download/restore.
-- Teacher account එකක් සෑදීම සහ එයට පවරා ඇති පන්තිය පමණක් පෙනීම.
+```powershell
+npm.cmd run check
+node --check www/sis-v4.js
+node --check www/app.js
+node --check www/online.js
+node --check www/v3.js
+```
 
-සැබෑ සිසුන්ගේ දත්ත ඇතුළත් කිරීමට පෙර test accounts සහ test records භාවිතා කර පරීක්ෂා කරන්න. නිතර JSON backup එකක් download කර ආරක්ෂිතව තබන්න.
-
-## 9. තාක්ෂණික සීමා
-
-- මෙම package එක සකස් කර ඇත; Supabase Edge Function එක remote project එකට deploy කර නැත.
-- මෙම build environment එකේ Android SDK නොමැති බැවින් APK binary එක මෙහි compile කර නැත. GitHub Actions workflow එක එය cloud build කිරීමට සකස් කර ඇත.
-- Supabase Free Plan එකේ usage, storage, egress සහ inactivity සීමා තිබිය හැක. පාසලේ production භාවිතයට පෙර වත්මන් pricing/limits පරීක්ෂා කරන්න.
-- PDF print/save හැසිරීම Android WebView අනුව වෙනස් විය හැක; අවශ්‍ය නම් Chrome PWA එකෙන් PDF save කරන්න.
+`npm run check` සහ JavaScript syntax checks සාර්ථක වීම deploy එක හෝ APK build එක සාර්ථක වූ බව නොපෙන්වයි; GitHub Actions සහ Supabase deployment status වෙනම තහවුරු කරන්න.

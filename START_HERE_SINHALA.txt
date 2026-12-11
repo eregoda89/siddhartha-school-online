@@ -1,17 +1,22 @@
-සිද්ධාර්ථ මධ්‍ය මහා විද්‍යාලය – Online Android App V3.2
+SIDDHARTHA INFORMATION SYSTEM – V4.0
 
-දැනට සම්පූර්ණයි:
-- Supabase Project URL + Publishable Key configure කර ඇත.
-- SQL setup සාර්ථකව run කර ඇත.
-- admin Auth account සහ school_profiles record එක තහවුරු කර ඇත.
+V4.0 upgrade package එකේ පවතින Marks, Attendance, Reports සහ V3.2 පහසුකම් ආරක්ෂා කර ඇත.
+අලුත් දේ: Principal/Class Teacher roles, Student/Teacher Information, Bulk Staff/Student Upload, Leave Application, Half Day, Short Leave (1 hour maximum, 2 occasions per month), Principal Approval සහ Reports.
 
-ඊළඟට:
-1. README_SINHALA.md කියවන්න.
-2. Supabase Edge Function school-api deploy කරන්න.
-3. GitHub repository එකට project files upload කරන්න.
-4. GitHub Actions හරහා Web/PWA deploy සහ Android APK build කරන්න.
+පළමුව README_SINHALA.md කියවන්න.
+
+Upgrade steps:
+1. පවතින app එකෙන් school-data.json backup එකක් ගන්න.
+2. Supabase SQL Editor එකේ supabase/migrations/002_sis_v4.sql එක Run කරන්න. 001 migration එක නැවත Run කරන්න එපා.
+3. Project root PowerShell එකේ: npx.cmd supabase functions deploy school-api --use-api
+4. V4.0 files ඔබගේ existing local project folder එකට copy කරන්න. .git folder එක සහ www/cloud-config.js ඉවත්/වෙනස් නොකරන්න.
+5. git add . ; git commit -m "Upgrade to Siddhartha Information System V4.0" ; git push origin main
+6. GitHub Actions → Build Android APK → Artifacts වෙතින් අලුත් APK එක ගන්න.
 
 Admin username: admin
-Password: Supabase Auth account එක සෑදීමේදී ඔබ තෝරාගත් password එක.
+Password: Supabase Auth තුළ ඔබ සකස් කළ වත්මන් password එක.
 
-Secret / Service Role key කිසිවිටෙක app source code එකට හෝ chat එකට ඇතුළත් නොකරන්න.
+Full Day leave භාවිතයට පෙර Principal/Admin විසින් Leave Settings තුළ Calendar Days හෝ Working Days තෝරාගත යුතුය.
+Short Leave: මාසයකට 2 occasions; එක් occasion එකකට උපරිම පැය 1.
+
+Secret / Service Role Key එක source code, APK හෝ chat එකට ඇතුළත් නොකරන්න.

@@ -1,0 +1,56 @@
+/* SIS V4.0 interface additions */
+body{background:#eef3f9}
+header{background:linear-gradient(115deg,#10254b,#1d4778);border-bottom:4px solid #c73e52}
+header img{object-fit:contain;background:#fff;border-radius:12px;padding:4px}
+header small{letter-spacing:.7px}
+.sis-nav-button{white-space:nowrap}
+.sis-topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-left:4px solid #28a5a0}
+.sis-role{display:inline-block;margin-left:8px;padding:4px 9px;border-radius:20px;background:#e8f1fa;color:#244d78;font-size:11px;font-weight:700;text-transform:capitalize}
+.sis-top-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#62748b;font-size:12px}
+.sis-top-controls select{min-width:105px}
+.sis-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 30px;margin-bottom:16px;border-radius:16px;background:linear-gradient(120deg,#10254b,#24588a);color:white;box-shadow:0 8px 22px #17365e20}
+.sis-hero h2{font-size:clamp(22px,3vw,32px);margin:6px 0 8px;color:white}
+.sis-hero p{max-width:660px;color:#d9e7f5;margin:0;line-height:1.6}
+.sis-hero img{width:110px;height:110px;object-fit:contain;background:white;border-radius:16px;padding:7px;flex:none}
+.sis-kicker{font-size:11px;letter-spacing:1.6px;color:#9de0e2;font-weight:800}
+.sis-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.sis-stat{display:flex;align-items:center;gap:12px;padding:15px;background:#fff;border:1px solid #dce6f1;border-radius:12px;box-shadow:0 3px 12px #17365e0a;min-width:0}
+.sis-stat-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:11px;background:#eaf2fa;font-size:22px;flex:none}
+.sis-stat span,.sis-stat small{display:block;color:#6b7d91;font-size:11px}
+.sis-stat b{display:block;color:#183a63;font-size:25px;line-height:1.3}
+.sis-stat small{margin-top:2px}
+.sis-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.sis-quick-grid button{min-height:62px;text-align:left;padding:14px;background:#f0f5fb;color:#1a426e;border:1px solid #d9e5f1;border-radius:10px;font-weight:700}
+.sis-quick-grid button:hover{background:#e1edf8}
+.sis-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.sis-form-grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#37526e;min-width:0}
+.sis-form-grid input,.sis-form-grid select,.sis-form-grid textarea{width:100%;min-width:0}
+.sis-form-grid textarea{min-height:82px}
+.sis-span-2{grid-column:1/-1}
+.sis-class-assign{margin:14px 0;padding:14px;background:#f3f7fb;border:1px solid #dce6f0;border-radius:10px}
+.sis-class-assign>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:10px}
+.sis-class-assign label{font-size:12px;display:flex;align-items:center;gap:5px}
+.sis-class-assign input{width:auto}
+.sis-leave-preview{display:grid;gap:5px;padding:14px;margin:14px 0;background:#edf6f7;border:1px solid #cce5e4;border-radius:10px;color:#194f58}
+.sis-leave-preview small{color:#52757a}
+.sis-status{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:700;text-transform:capitalize;background:#edf1f5;color:#536476}
+.sis-status.pending{background:#fff2d7;color:#8a5a00}
+.sis-status.approved{background:#e3f5eb;color:#176b43}
+.sis-status.rejected{background:#fde9eb;color:#a52e43}
+.sis-login{max-width:480px;margin:38px auto;border-top:5px solid #c73e52;padding:25px}
+.sis-login-brand{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.sis-login-brand img{width:76px;height:76px;object-fit:contain;background:white;border:1px solid #e0e7ef;border-radius:12px;padding:4px}
+.sis-login-brand h2{font-size:22px;margin:0;color:#173b70;letter-spacing:1px}
+.sis-login-brand b{display:block;color:#247c8d;font-size:12px;letter-spacing:1px}
+.sis-login-brand small{display:block;color:#63758a;margin-top:4px}
+.sis-login form{display:grid;gap:8px}
+.sis-login form>label:not(.sis-remember){font-size:12px;font-weight:700;color:#3d5670;margin-top:5px}
+.sis-login input:not([type=checkbox]){width:100%;margin:0;padding:12px}
+.sis-remember{display:flex;align-items:center;gap:8px;font-size:12px;color:#52677d;margin:7px 0}
+.sis-remember input{width:auto}
+.sis-login-button{width:100%;padding:12px;font-weight:700;background:#173b70}
+.sis-login .muted{font-size:11px;line-height:1.6;margin-top:14px}
+.sis-login .muted a{color:#245c91}
+@media(max-width:900px){.sis-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sis-hero{padding:20px}.sis-hero img{width:86px;height:86px}}
+@media(max-width:600px){.sis-stats{grid-template-columns:1fr 1fr;gap:8px}.sis-stat{padding:10px;gap:8px}.sis-stat-icon{width:34px;height:34px;font-size:18px}.sis-stat b{font-size:20px}.sis-form-grid{grid-template-columns:1fr}.sis-span-2{grid-column:auto}.sis-hero{align-items:flex-start;padding:17px}.sis-hero img{width:64px;height:64px}.sis-hero p{font-size:12px}.sis-top-controls{width:100%}.sis-top-controls select{flex:1}.sis-login{margin:15px auto;padding:18px}.sis-login-brand img{width:62px;height:62px}}
+@media print{body[data-page^="leave"],body[data-page="myLeave"],body[data-page="studentInfo"],body[data-page="teacherInfo"]{background:white}body[data-page^="leave"] .sis-topbar,body[data-page="myLeave"] .sis-topbar,body[data-page="studentInfo"] .sis-topbar,body[data-page="teacherInfo"] .sis-topbar{display:none!important}.sis-hero{background:white;color:#142b50;box-shadow:none;padding:0;border-bottom:1px solid #aaa}.sis-hero h2,.sis-hero p{color:#142b50}.sis-hero img{width:45px;height:45px}.sis-stats{grid-template-columns:repeat(4,1fr)}.sis-stat{box-shadow:none}.sis-form-grid,.sis-class-assign,.tools{display:none!important}table{font-size:8pt}td,th{padding:4px}}

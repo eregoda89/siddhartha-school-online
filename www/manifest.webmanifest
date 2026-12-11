@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Siddhartha School App",
-  "short_name": "Siddhartha",
-  "description": "Siddhartha Central College Ukuwela - online academic analytics and school records",
+  "name": "Siddhartha Information System",
+  "short_name": "SIS",
+  "description": "Siddhartha Central College Ukuwela - School Information System",
   "lang": "si",
   "start_url": "./",
   "scope": "./",
