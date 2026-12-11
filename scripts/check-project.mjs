@@ -1,23 +1,61 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = [
-  'www/index.html', 'www/app.js', 'www/online.js', 'www/sis-v4.js', 'www/sis-v4.css', 'www/sis-logo.png', 'www/cloud-config.js',
-  'supabase/migrations/001_online_school.sql', 'supabase/migrations/002_sis_v4.sql', 'supabase/functions/school-api/index.ts',
-  '.github/workflows/github-pages.yml', '.github/workflows/android-apk.yml'
+  'www/index.html', 'www/manifest.webmanifest', 'www/service-worker.js',
+  'www/cloud-config.js', 'www/app.js', 'www/online.js', 'www/v3.js',
+  'www/sis-v4.js', 'www/sis-v4.css', 'www/native-bridge.js', 'www/icons/app-icon-1024.png',
+  'src/native-bridge.js', 'supabase/migrations/001_online_school.sql',
+  'supabase/migrations/002_sis_v4.sql', 'supabase/functions/school-api/index.ts',
+  'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/create-macos-icon.sh',
+  'scripts/apply-ios-icons.sh', 'scripts/configure-android-signing.mjs',
+  '.github/workflows/android-apk.yml', '.github/workflows/release.yml',
+  '.github/workflows/github-pages.yml', '.github/workflows/desktop-build.yml',
+  '.github/workflows/ios-simulator-build.yml', 'build/icon.ico'
 ];
-const missing = required.filter((f) => !existsSync(resolve(f)));
+const missing = required.filter(file => !fs.existsSync(path.join(root, file)));
 if (missing.length) {
-  console.error('Missing required project files:', missing.join(', '));
+  console.error('Missing required project files:\n' + missing.map(x => ` - ${x}`).join('\n'));
   process.exit(1);
 }
-const config = readFileSync('www/cloud-config.js', 'utf8');
-if (!config.includes('https://ufhysirwmtglbtrwokwm.supabase.co')) throw new Error('Supabase Project URL is not configured.');
-if (!config.includes('sb_publishable_')) throw new Error('Supabase publishable key is not configured.');
-if (/sb_secret_|service_role/i.test(config)) throw new Error('A secret key appears in the browser config. Remove it immediately.');
-const edge = readFileSync('supabase/functions/school-api/index.ts', 'utf8');
-for (const marker of ['SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY', "action === 'load'", "action === 'save'"]) {
-  if (!edge.includes(marker)) throw new Error(`Edge Function check failed: ${marker}`);
+
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const cap = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'www/manifest.webmanifest'), 'utf8'));
+const cloud = fs.readFileSync(path.join(root, 'www/cloud-config.js'), 'utf8');
+const checks = [
+  [pkg.version.startsWith('4.'), 'package version must remain in SIS V4 series'],
+  [pkg.dependencies?.['@capacitor/ios'], '@capacitor/ios dependency is required'],
+  [pkg.devDependencies?.electron, 'Electron dependency is required'],
+  [pkg.devDependencies?.['electron-builder'], 'electron-builder dependency is required'],
+  [pkg.dependencies?.['electron-updater'], 'electron-updater dependency is required'],
+  [/autoUpdater\.checkForUpdates\(\)/.test(fs.readFileSync(path.join(root, 'desktop/main.cjs'), 'utf8')), 'Windows desktop auto-update check is required'],
+  [pkg.main === 'desktop/main.cjs', 'Electron main entry must be desktop/main.cjs'],
+  [cap.appId === 'lk.school.siddhartha.online', 'Capacitor appId must remain unchanged'],
+  [manifest.display === 'standalone', 'PWA must remain installable in standalone mode'],
+  [/supabasePublishableKey\s*:\s*["']sb_publishable_/.test(cloud), 'A public Supabase publishable key must be configured'],
+  [!/sb_secret_|service_role/i.test(cloud), 'Secret/service-role key must not be in cloud-config.js']
+];
+const failed = checks.filter(([ok]) => !ok);
+if (failed.length) {
+  console.error('Project checks failed:\n' + failed.map(([, message]) => ` - ${message}`).join('\n'));
+  process.exit(1);
 }
-console.log('SIS V4.0 project structure, public configuration and feature markers passed.');
-console.log('This check does not deploy the Edge Function or compile the Android APK.');
+
+const syntaxFiles = [
+  'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/configure-android-signing.mjs', 'www/app.js', 'www/analytics.js',
+  'www/online.js', 'www/v3.js', 'www/sis-v4.js', 'www/service-worker.js'
+];
+for (const file of syntaxFiles) {
+  const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
+  if (result.status !== 0) {
+    console.error(`Syntax check failed: ${file}\n${result.stderr || result.stdout}`);
+    process.exit(result.status || 1);
+  }
+}
+
+console.log(`SIS ${pkg.version} cross-platform project checks passed.`);
+console.log('This check does not compile Windows, macOS, iOS or Android binaries, deploy Supabase, or submit apps to stores.');

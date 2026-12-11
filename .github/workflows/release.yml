@@ -1,0 +1,195 @@
+name: Release SIS Cross-Platform Apps
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sis-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Build and publish Windows installer
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify release tag matches package version
+        shell: bash
+        run: |
+          node -e "const v=require('./package.json').version; const t=process.env.GITHUB_REF_NAME; if(t !== 'v'+v) { console.error('Tag '+t+' does not match package.json version '+v); process.exit(1); }"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check SIS project
+        run: npm run check
+
+      - name: Build native bridge
+        run: npm run build
+
+      - name: Build and publish Windows installer with update metadata
+        run: npm run desktop:dist:win -- --publish always
+
+  build-macos:
+    name: Build and publish macOS DMG
+    runs-on: macos-latest
+    needs: [build-windows]
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify release tag matches package version
+        run: node -e "const v=require('./package.json').version; const t=process.env.GITHUB_REF_NAME; if(t !== 'v'+v) { console.error('Tag '+t+' does not match package.json version '+v); process.exit(1); }"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check SIS project
+        run: npm run check
+
+      - name: Build native bridge
+        run: npm run build
+
+      - name: Create macOS app icon
+        run: bash scripts/create-macos-icon.sh
+
+      - name: Build and publish macOS DMG
+        run: npm run desktop:dist:mac -- --publish always
+
+  build-android:
+    name: Build Signed Android APK and AAB
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_VERSION_CODE: ${{ github.run_id }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify release tag matches package version
+        run: node -e "const v=require('./package.json').version; const t=process.env.GITHUB_REF_NAME; if(t !== 'v'+v) { console.error('Tag '+t+' does not match package.json version '+v); process.exit(1); }"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check SIS project
+        run: npm run check
+
+      - name: Build native bridge
+        run: npm run build
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Apply Siddhartha school logo
+        run: node scripts/apply-android-icons.mjs
+
+      - name: Decode Android release keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 GitHub Secret is missing."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/siddhartha-release.jks"
+          chmod 600 "$RUNNER_TEMP/siddhartha-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/siddhartha-release.jks" >> "$GITHUB_ENV"
+
+      - name: Sync Android project
+        run: npx cap sync android
+
+      - name: Configure Android release signing
+        run: node scripts/configure-android-signing.mjs
+
+      - name: Build signed release APK and Play Store AAB
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleRelease bundleRelease
+
+      - name: Prepare Android release files
+        shell: bash
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk "release/Siddhartha-School-App-${GITHUB_REF_NAME}.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "release/Siddhartha-School-App-${GITHUB_REF_NAME}.aab"
+
+      - name: Upload Android release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIS-Android-Release
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-android-assets:
+    name: Attach Android builds to GitHub Release
+    runs-on: ubuntu-latest
+    needs: [build-windows, build-macos, build-android]
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android release files
+        uses: actions/download-artifact@v4
+        with:
+          name: SIS-Android-Release
+          path: release-assets
+
+      - name: Attach APK and AAB to the existing GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Siddhartha Information System ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          files: release-assets/*
+          fail_on_unmatched_files: true

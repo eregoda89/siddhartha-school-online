@@ -1,0 +1,65 @@
+name: Build SIS Desktop Apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'www/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'scripts/**'
+      - '.github/workflows/desktop-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-desktop:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows Installer
+            command: desktop:dist:win
+          - os: macos-latest
+            label: macOS DMG
+            command: desktop:dist:mac
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check SIS project
+        run: npm run check
+
+      - name: Build native bridge
+        run: npm run build
+
+      - name: Create macOS app icon
+        if: runner.os == 'macOS'
+        run: bash scripts/create-macos-icon.sh
+
+      - name: Build desktop installer
+        run: npm run ${{ matrix.command }}
+
+      - name: Upload desktop installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIS-${{ matrix.label }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30

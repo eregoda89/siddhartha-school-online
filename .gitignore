@@ -12,3 +12,12 @@ supabase/.temp/
 
 # Local environment secrets
 .env*
+
+release/
+ios/
+build/icon.icns
+build/icon.iconset/
+build/ios-derived/
+
+# Local build logs
+windows-build.log

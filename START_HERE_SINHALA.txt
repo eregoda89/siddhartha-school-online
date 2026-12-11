@@ -20,3 +20,6 @@ Full Day leave භාවිතයට පෙර Principal/Admin විසින�
 Short Leave: මාසයකට 2 occasions; එක් occasion එකකට උපරිම පැය 1.
 
 Secret / Service Role Key එක source code, APK හෝ chat එකට ඇතුළත් නොකරන්න.
+
+
+Cross-Platform Edition: Windows EXE, macOS DMG, iPhone/iPad iOS සහ PWA setup සඳහා CROSS_PLATFORM_SETUP_SINHALA.md කියවන්න.

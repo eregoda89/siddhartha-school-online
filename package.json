@@ -1,22 +1,100 @@
 {
   "name": "siddhartha-school-online-android",
-  "version": "4.0.0",
+  "version": "4.0.3",
   "private": true,
-  "description": "Siddhartha Central College Ukuwela Information System",
+  "description": "Siddhartha Central College Ukuwela Information System - Cross Platform Edition",
+  "main": "desktop/main.cjs",
   "scripts": {
     "build": "esbuild src/native-bridge.js --bundle --format=iife --target=es2020 --outfile=www/native-bridge.js",
+    "check": "node scripts/check-project.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "check": "node scripts/check-project.mjs"
+    "ios:add": "cap add ios",
+    "ios:sync": "npm run build && cap sync ios",
+    "ios:open": "cap open ios",
+    "desktop:dev": "electron .",
+    "desktop:dist:win": "electron-builder --win nsis --x64",
+    "desktop:dist:mac": "electron-builder --mac dmg",
+    "desktop:dist": "electron-builder"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
     "@capacitor/core": "^8.0.0",
     "@capacitor/filesystem": "^8.0.0",
-    "@capacitor/share": "^8.0.0"
+    "@capacitor/ios": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12",
     "esbuild": "^0.25.0"
+  },
+  "build": {
+    "appId": "lk.school.siddhartha.online",
+    "productName": "Siddhartha Information System",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "desktop/**/*",
+      "www/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Siddhartha-Information-System-${version}-Windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Siddhartha Information System"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.education",
+      "identity": null,
+      "artifactName": "Siddhartha-Information-System-${version}-macOS-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "Siddhartha Information System ${version}",
+      "sign": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "eregoda89",
+        "repo": "siddhartha-school-online",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "allowScripts": {
+    "electron@39.8.10": true,
+    "esbuild@0.25.12": true,
+    "electron-winstaller@5.4.0": true
   }
 }

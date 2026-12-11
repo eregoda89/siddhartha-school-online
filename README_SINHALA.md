@@ -135,3 +135,15 @@ node --check www/v3.js
 ```
 
 `npm run check` සහ JavaScript syntax checks සාර්ථක වීම deploy එක හෝ APK build එක සාර්ථක වූ බව නොපෙන්වයි; GitHub Actions සහ Supabase deployment status වෙනම තහවුරු කරන්න.
+
+## Cross-Platform Edition – Windows, macOS, iPhone සහ iPad
+
+SIS V4.0 Cross-Platform Edition එක සඳහා Windows Desktop `.exe`, macOS `.dmg`, Capacitor iOS project සහ installable PWA build paths එකතු කර ඇත. සියලු platforms එකම `www` application එක සහ දැනට තිබෙන Supabase backend එක භාවිත කරයි. Setup, local build commands, GitHub Actions artifacts, iOS signing සහ platform සීමා සඳහා `CROSS_PLATFORM_SETUP_SINHALA.md` කියවන්න.
+
+```powershell
+npm install
+npm run check
+npm run build
+```
+
+Windows installer build: `npm run desktop:dist:win` (Windows computer එකක). macOS installer build: `bash scripts/create-macos-icon.sh` පසුව `npm run desktop:dist:mac` (macOS computer එකක). iOS native project සඳහා Mac + Xcode අවශ්‍ය වේ; iPhone/iPad PWA එක Safari → Share → Add to Home Screen මඟින් install කළ හැක.
