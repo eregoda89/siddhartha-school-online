@@ -4,5 +4,5 @@
 */
 window.SCHOOL_CLOUD_CONFIG = {
   supabaseUrl: "https://ufhysirwmtglbtrwokwm.supabase.co",
-  supabasePublishableKey: "sb_publishable_eel22d6lytQQSQrMRIvyQw_5P5Oa3O"
+  supabasePublishableKey: "sb_publishable_eel22d6lytQQSQrMRIvyQw_5P5Oa3O-"
 };
