@@ -54,7 +54,7 @@ jobs:
         run: bash scripts/create-macos-icon.sh
 
       - name: Build desktop installer
-        run: npm run ${{ matrix.command }}
+        run: npm run ${{ matrix.command }} -- --publish never
 
       - name: Upload desktop installer
         uses: actions/upload-artifact@v4
