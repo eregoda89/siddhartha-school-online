@@ -69,25 +69,16 @@ jobs:
           chmod 600 "$RUNNER_TEMP/siddhartha-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/siddhartha-release.jks" >> "$GITHUB_ENV"
 
+
       - name: Sync Android project
         run: npx cap sync android
 
       - name: Configure Android release signing
-
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: node scripts/configure-android-signing.mjs
 
-            - name: Build signed release APK and Play Store AAB
+      - name: Build signed release APK and Play Store AAB
         working-directory: android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: chmod +x gradlew && ./gradlew assembleRelease bundleRelease
-
       - name: Upload signed Android builds
         uses: actions/upload-artifact@v4
         with:
