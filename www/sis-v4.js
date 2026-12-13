@@ -495,6 +495,51 @@
     });
     return table(headers,data);
   }
+
+  window.sisReviewLeave=async function(id,status){
+    if(!sisManager())return alert('Only Principal or Admin can review leave.');
+    const comment=prompt(status==='approved'?'Approval comment (optional)':'Reason for rejection (optional)','')??'';
+    try{await sisInvoke({action:'leave-review',id,status,comment});await sisLoadLeaveData();await sisLoadNotifications();render();}
+    catch(error){alert('Could not update leave application: '+error.message);}
+  };
+  window.sisAdminAddLeave=async function(){
+    if(!sisManager())return;
+    const username=prompt('Staff username');if(!username)return;
+    const leaveType=prompt('Leave type: full_day, half_day, short_leave','full_day');if(!leaveType)return;
+    const category=prompt('Category: casual, medical, duty, other','casual');if(!category)return;
+    const fromDate=prompt('From date (YYYY-MM-DD)');if(!fromDate)return;
+    const toDate=(leaveType==='half_day'||leaveType==='short_leave')?fromDate:(prompt('To date (YYYY-MM-DD)',fromDate)||fromDate);
+    const reason=prompt('Reason');if(!reason)return;
+    let startTime='',endTime='',halfDaySession='';
+    if(leaveType==='half_day')halfDaySession=prompt('Session: morning or afternoon','morning')||'';
+    if(leaveType==='short_leave'){startTime=prompt('Start time (HH:MM)','08:00')||'';endTime=prompt('End time (HH:MM)','09:00')||'';}
+    try{await sisInvoke({action:'leave-admin-upsert',username,leaveType,category,fromDate,toDate,reason,startTime,endTime,halfDaySession,status:'pending'});await sisLoadLeaveData();render();alert('Leave record added.');}
+    catch(error){alert('Could not add leave record: '+error.message);}
+  };
+  window.sisAdminEditLeave=async function(id){
+    if(!sisManager())return;const row=sisLeaveApplications.find(x=>x.id===id);if(!row)return;
+    const fromDate=prompt('From date (YYYY-MM-DD)',row.from_date);if(fromDate===null)return;
+    const toDate=prompt('To date (YYYY-MM-DD)',row.to_date);if(toDate===null)return;
+    const category=prompt('Category: casual, medical, duty, other',row.leave_category);if(category===null)return;
+    const reason=prompt('Reason',row.reason);if(reason===null)return;
+    const status=prompt('Status: pending, approved, rejected',row.status);if(status===null)return;
+    try{await sisInvoke({action:'leave-admin-upsert',id,fromDate,toDate,category,reason,status});await sisLoadLeaveData();render();alert('Leave record updated.');}
+    catch(error){alert('Could not update leave record: '+error.message);}
+  };
+  window.sisAdminDeleteLeave=async function(id){
+    if(!sisManager()||!confirm('Permanently delete this leave record?'))return;
+    try{await sisInvoke({action:'leave-admin-delete',id});await sisLoadLeaveData();render();}
+    catch(error){alert('Could not delete leave record: '+error.message);}
+  };
+  function sisLeaveApprovalPage(){
+    if(!sisManager())return '';
+    const pending=sisLeaveApplications.filter(x=>x.status==='pending'),reviewed=sisLeaveApplications.filter(x=>x.status!=='pending');
+    return '<section class="panel"><div class="sectionHead"><div><h2>Principal – Leave Approval</h2><p>Review, add, edit and manage staff leave records.</p></div><div class="tools"><button class="secondary" onclick="sisLoadLeaveData().then(render)">Refresh</button><button onclick="sisAdminAddLeave()">Add Leave Record</button></div></div><div class="sis-stats">'+
+      sisStat('Pending',pending.length,'Awaiting decision','⏳')+sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved requests','✓')+sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected requests','×')+'</div></section>'+
+      '<section class="panel"><h3>Pending Applications</h3>'+(pending.length?sisLeaveRowsTable(pending,true):'<p class="muted">No pending leave applications.</p>')+'</section>'+
+      '<section class="panel"><h3>Reviewed Applications</h3>'+(reviewed.length?sisLeaveRowsTable(reviewed,false):'<p class="muted">No reviewed leave applications yet.</p>')+'</section>';
+  }
+
   function sisMyLeavePage() {
     const mine = sisLeaveApplications.filter(x => x.user_id === user.id);
     return `<section class="panel"><div class="sectionHead"><div><h2>My Leave History</h2><p>${sisEsc(user.fullName || user.name)}</p></div><button class="secondary" onclick="go('leaveApply')">New Application</button></div>${mine.length ? sisLeaveRowsTable(mine,false) : '<p class="muted">You have not submitted any leave applications yet.</p>'}</section>`;
