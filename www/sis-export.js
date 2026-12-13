@@ -78,7 +78,7 @@
       ...g.students.map(s=>[s.id,s.name,s.dob||'',s.gender||'',s.parentName||'',s.studentPhone||'',s.parentPhone||'',s.secondaryContact||'',s.whatsappNumber||'',s.address||'',s.parentEmail||'',...fields.map(f=>s.customFields?.[f.key]??'')])];
   }
   async function exportCurrentStudents(){
-    try{if(!user||!allowed().includes(cls))throw new Error('You do not have access to this class.');const g=group();await downloadSheets([{name:cls+' Students',rows:studentRows(g)}],'SIS-Class-'+cls+'-Students-'+db.year+'-'+new Date().toISOString().slice(0,10)+'.xlsx');setStatus('Class student register downloaded.');return true;}
+    try{if(!user||(!['admin','principal'].includes(user.role)&&!allowed().includes(cls)))throw new Error('You do not have access to this class.');const g=group();await downloadSheets([{name:cls+' Students',rows:studentRows(g)}],'SIS-Class-'+cls+'-Students-'+db.year+'-'+new Date().toISOString().slice(0,10)+'.xlsx');setStatus('Class student register downloaded.');return true;}
     catch(error){alert('Student export failed: '+error.message);return false;}
   }
   async function exportAllStudents(){
@@ -92,7 +92,7 @@
   async function exportAllMarks(){
     try{
       if(!user||!['admin','principal'].includes(user.role))throw new Error('Only Principal/Admin can download all classes marks.');
-      const sheets=Object.entries(year().classes||{}).filter(([,g])=>(g.students||[]).length).map(([className,g])=>({
+      const sheets=Object.keys(year().classes||{}).map(className=>[className,group(className)]).filter(([,g])=>(g.students||[]).length).map(([className,g])=>({
         name:className+' T'+term+' Marks',
         rows:[['Admission No','Student Name',...(g.subjects||[])],...(g.students||[]).map(s=>[s.id,s.name,...(g.subjects||[]).map(subject=>val(g,term,s.id,subject)??'')])]
       }));
@@ -103,7 +103,7 @@
   function studentReportData(encodedId){
     const id=decodeURIComponent(encodedId),g=group(),s=g.students.find(x=>String(x.id)===id);
     if(!s)throw new Error('Student not found in the selected class.');
-    if(!user||!allowed().includes(cls))throw new Error('You do not have access to this student.');
+    if(!user||(!['admin','principal'].includes(user.role)&&!allowed().includes(cls)))throw new Error('You do not have access to this student.');
     const marks=(g.subjects||[]).map(subject=>[subject,val(g,1,id,subject)??'',val(g,2,id,subject)??'',val(g,3,id,subject)??'',val(g,term,id,subject)??'']);
     const values=marks.map(row=>row[4]).filter(v=>typeof v==='number'&&Number.isFinite(v));
     const avg=values.length?values.reduce((a,b)=>a+b,0)/values.length:null;

@@ -603,10 +603,20 @@
   function sisAcademicSettingsPage(){
     if(!sisManager())return '';
     const ranges=year().termDates||{};
-    return '<section class="panel"><h2>Academic Year & Term Calendar</h2><p>Set the official date range for each term. Monthly and term attendance summaries are calculated from saved attendance records.</p>'+
+    return '<section class="panel"><h2>Academic Year & Term Calendar</h2><p>Set the academic year and official date range for each term. Monthly and term attendance summaries are calculated from saved attendance records.</p><div class="sis-form-grid"><label>Academic Year<input id="sisAcademicYear" type="number" min="2026" max="2100" value="'+sisEsc(db.year)+'"></label><div class="tools"><button onclick="sisOpenAcademicYear()">Open Academic Year</button><button class="secondary" onclick="nextTerm()">Close Current Term & Lock</button></div></div>'+
       '<div class="sis-form-grid">'+[1,2,3].map(t=>'<label>Term '+t+' – Start<input id="sisTermStart'+t+'" type="date" value="'+sisEsc(ranges[t]?.start||'')+'"></label><label>Term '+t+' – End<input id="sisTermEnd'+t+'" type="date" value="'+sisEsc(ranges[t]?.end||'')+'"></label>').join('')+'</div>'+
       '<div class="tools"><button onclick="sisSaveTermDates()">Save Term Dates</button></div><p class="muted">Academic Year '+sisEsc(db.year)+' · Three terms by default. SIS does not guess official school term dates.</p></section>';
   }
+
+  window.sisOpenAcademicYear=function(){
+    if(!sisManager())return;
+    const value=Number($('sisAcademicYear')?.value);
+    if(!Number.isInteger(value)||value<2026||value>2100)return alert('Enter an academic year from 2026 to 2100.');
+    if(value===Number(db.year))return alert('This academic year is already open.');
+    if(!confirm('Open Academic Year '+value+'? Previous years will remain archived.'))return;
+    db.year=value;term=1;year();save();render();
+  };
+
   window.sisSaveTermDates=function(){
     if(!sisManager())return;
     const ranges={};
