@@ -227,7 +227,7 @@ async function importMarks(){
     const rows=await readRows(file);
     const header=rows.findIndex(r=>/^(i\.?no|admission no|admission number)$/i.test(String(r[0]??'').trim())&&/^name$/i.test(String(r[1]??'').trim()));
     if(header<0)throw Error('Expected Admission No / I.No and Name headers');
-    const g=group(),h=rows[header].map(x=>String(x??'').trim()),subjectHeaders=h.slice(2).filter(Boolean);
+    const g=group(),aliases={'mathamatics':'mathematics','geograhpy':'geography','sinhala literature':'sinhala lit','design technology':'design tec'},h=rows[header].map(x=>{const raw=String(x??'').trim();return aliases[raw.toLowerCase()]||raw;}),subjectHeaders=h.slice(2).filter(Boolean);
     const normalized=subjectHeaders.map(x=>x.toLowerCase()),duplicates=normalized.filter((x,k)=>normalized.indexOf(x)!==k);
     if(duplicates.length)throw Error('Duplicate subject column: '+duplicates[0]);
     const unknown=subjectHeaders.filter(x=>!g.subjects.some(s=>s.toLowerCase()===x.toLowerCase()));
