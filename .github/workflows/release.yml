@@ -171,7 +171,7 @@ jobs:
           const manifest = {
             version,
             bundleId: version,
-            minimumNativeVersion: '4.1.0',
+            minimumNativeVersion: '4.2.0',
             bundleUrl: process.env.SIS_BUNDLE_URL,
             checksum: process.env.SIS_BUNDLE_CHECKSUM
           };
