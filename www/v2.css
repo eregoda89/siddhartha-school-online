@@ -17,3 +17,40 @@
 .dangerFoot{font-size:11px!important;color:#85515a!important}
 @media(max-width:700px){.dangerGrid{grid-template-columns:1fr}.dangerItem p{min-height:0}}
 @media print{.deckPrinting #printDeck{display:block!important;position:static!important;width:100%!important}.deckPrinting #printDeck .slide{display:flex!important;width:100%!important;height:185mm!important;margin:0!important;page-break-after:always!important;break-after:page!important;border-radius:0!important}.deckPrinting #printDeck .slide:last-child{page-break-after:auto!important;break-after:auto!important}}
+
+/* SIS 4.2.0 mobile marks and accessible motion */
+.matrixWrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.matrix{min-width:760px}
+.mobileMarksCards{display:none}
+.mobileMarkCard{background:#fff;border:1px solid #dce6f0;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 2px 8px #17365e0a}
+.mobileMarkHead{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #e4ebf3;padding-bottom:9px;margin-bottom:10px}
+.mobileMarkHead>div{display:flex;flex-direction:column;min-width:0}
+.mobileMarkHead b{font-size:14px;overflow-wrap:anywhere;color:#173b70}
+.mobileMarkHead small{font-size:11px;color:#64748b;margin-top:3px}
+.mobileMarkHead>strong{font-size:20px;color:#173b70;white-space:nowrap}
+.mobileMarkGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mobileMarkCell{min-width:0;text-align:center;padding:7px 3px;background:#f3f7fc;border-radius:8px}
+.mobileMarkCell small{display:block;font-size:10px;color:#61758c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mobileMarkCell b{display:block;font-size:16px;line-height:1.25;color:#173b70;white-space:nowrap;word-break:keep-all;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+.mobileMarkCell b.under{color:#b22f4b}
+.mobileMarkFoot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid #e4ebf3;font-size:11px;color:#536b85}
+@media(max-width:720px){
+  .desktopMarksTable{display:none}
+  .mobileMarksCards{display:block}
+  .mobileMarkGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .reportKPIs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reportKPIs span{min-width:0}
+  .compactReport .sectionHead{flex-wrap:wrap}
+  .compactReport .sectionHead button{width:100%;min-height:42px}
+  .scroll:has(input){max-width:100%;overflow-x:auto}
+  .scroll:has(input) table{min-width:780px}
+  .scroll:has(input) input{width:58px;min-width:58px;font-size:13px}
+  .subjectGrid{grid-template-columns:1fr}
+  .subjectCard .donutWrap{justify-content:flex-start}
+}
+@keyframes sisRiseIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.sis-hero,.sis-stat,.metric,.classCard,.subjectCard,.meetingCard{animation:sisRiseIn .35s ease both}
+.sis-stat:nth-child(2),.metric:nth-child(2),.classCard:nth-child(2),.subjectCard:nth-child(2){animation-delay:45ms}
+.sis-stat:nth-child(3),.metric:nth-child(3),.classCard:nth-child(3),.subjectCard:nth-child(3){animation-delay:90ms}
+.sis-stat:nth-child(4),.metric:nth-child(4),.classCard:nth-child(4),.subjectCard:nth-child(4){animation-delay:135ms}
+@media(prefers-reduced-motion:reduce){.sis-hero,.sis-stat,.metric,.classCard,.subjectCard,.meetingCard{animation:none!important;transition:none!important}}

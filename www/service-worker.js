@@ -1,4 +1,4 @@
-const CACHE_NAME = 'siddhartha-information-system-v4-1-0';
+const CACHE_NAME = 'siddhartha-information-system-v4-2-0';
 const APP_FILES = [
   './', './index.html', './v2.css', './sis-v4.css', './app.js', './analytics.js', './v3.js', './sis-v4.js',
   './zip.js', './pptxgen.bundle.js', './logo.webp', './sis-logo.png', './cloud-config.js',

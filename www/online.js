@@ -388,8 +388,7 @@
 
   download = function (name, data, type = 'application/json') {
     if (window.Capacitor?.isNativePlatform?.() && window.SchoolNative) {
-      nativeDownload(name, data, type).catch(e => alert(`Download failed: ${e.message}`));
-      return;
+      return nativeDownload(name, data, type).catch(e => { alert(`Download failed: ${e.message}`); throw e; });
     }
     return originalDownload(name, data, type);
   };
