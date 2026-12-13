@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { normalizeChatGroup, canAccessChatGroup, canManageChatGroup, validateChatMessage, sanitizeAttachment, ALLOWED_CLASSES as CHAT_ALLOWED_CLASSES } from '../_shared/chat-core.mjs';
 
 const ALLOWED_CLASSES = [
   '6-A','6-B','7-A','7-B','8-A','8-B','9-A','9-B',
@@ -143,6 +144,159 @@ Deno.serve(async (req) => {
     const isAdmin = profileRow.role === 'admin';
     const isPrincipal = profileRow.role === 'principal';
     const isManager = isAdmin || isPrincipal;
+
+    const chatProfile = {
+      role: profileRow.role,
+      active: profileRow.active,
+      classes: Array.isArray(profileRow.classes) ? profileRow.classes : [],
+    };
+    const chatGroup = () => normalizeChatGroup(body?.groupType, body?.className, CHAT_ALLOWED_CLASSES);
+    const requireChatGroup = () => {
+      const group = chatGroup();
+      if (!canAccessChatGroup(chatProfile, group)) {
+        throw new Error('You do not have permission to access this chat group.');
+      }
+      return group;
+    };
+    const mapChatMessage = (row: any) => ({
+      id: row.id,
+      group_type: row.group_type,
+      class_name: row.class_name,
+      sender_id: row.sender_id,
+      sender_username: row.sender_username,
+      sender_full_name: row.sender_full_name,
+      message: row.message,
+      is_announcement: row.is_announcement,
+      attachment_path: row.attachment_path,
+      attachment_name: row.attachment_name,
+      attachment_mime: row.attachment_mime,
+      created_at: row.created_at,
+    });
+
+    if (action === 'chat-groups') {
+      const groups: any[] = [];
+      const { data: schoolRead } = await service.from('sis_chat_reads')
+        .select('last_read_at').eq('user_id', authData.user.id).eq('group_key', 'school').maybeSingle();
+      const schoolLastRead = schoolRead?.last_read_at || '1970-01-01T00:00:00.000Z';
+      const { count: schoolUnread, error: schoolUnreadError } = await service.from('sis_chat_messages')
+        .select('id', { count: 'exact', head: true }).eq('group_type', 'school')
+        .gt('created_at', schoolLastRead).neq('sender_id', authData.user.id);
+      if (schoolUnreadError) throw schoolUnreadError;
+      groups.push({ groupType: 'school', className: null, groupKey: 'school', label: 'Whole School', unreadCount: schoolUnread || 0 });
+
+      const visibleClasses = isManager
+        ? CHAT_ALLOWED_CLASSES
+        : (Array.isArray(profileRow.classes) ? profileRow.classes.filter((x: string) => CHAT_ALLOWED_CLASSES.includes(x)) : []);
+      for (const className of visibleClasses) {
+        const key = 'class:' + className;
+        const { data: read } = await service.from('sis_chat_reads')
+          .select('last_read_at').eq('user_id', authData.user.id).eq('group_key', key).maybeSingle();
+        const { count, error } = await service.from('sis_chat_messages')
+          .select('id', { count: 'exact', head: true }).eq('group_type', 'class')
+          .eq('class_name', className).gt('created_at', read?.last_read_at || '1970-01-01T00:00:00.000Z')
+          .neq('sender_id', authData.user.id);
+        if (error) throw error;
+        groups.push({ groupType: 'class', className, groupKey: key, label: className, unreadCount: count || 0 });
+      }
+      return json({ groups });
+    }
+
+    if (action === 'chat-list' || action === 'chat-search') {
+      const group = requireChatGroup();
+      const limit = Math.max(1, Math.min(200, Number(body?.limit) || 100));
+      let query = service.from('sis_chat_messages').select('*')
+        .eq('group_type', group.groupType)
+        .order('created_at', { ascending: true }).limit(limit);
+      if (group.groupType === 'class') query = query.eq('class_name', group.className);
+      if (action === 'chat-search') {
+        const term = String(body?.query || '').trim();
+        if (term.length < 2 || term.length > 100) return json({ error: 'Search must contain 2 to 100 characters.' }, 400);
+        query = query.ilike('message', '%' + term.replace(/[%_,]/g, ' ') + '%');
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      const now = new Date().toISOString();
+      await service.from('sis_chat_reads').upsert({
+        user_id: authData.user.id, group_key: group.groupKey,
+        group_type: group.groupType, class_name: group.className,
+        last_read_at: now, updated_at: now
+      }, { onConflict: 'user_id,group_key' });
+      return json({ messages: (data || []).map(mapChatMessage) });
+    }
+
+    if (action === 'chat-send') {
+      const group = requireChatGroup();
+      const message = validateChatMessage(body?.message, !!body?.fileBase64);
+      const isAnnouncement = !!body?.isAnnouncement;
+      if (isAnnouncement && !canManageChatGroup(chatProfile, group)) {
+        return json({ error: 'Only Principal/Admin, or the assigned Class Teacher in a class group, can send announcements.' }, 403);
+      }
+      let attachmentPath: string | null = null;
+      let attachment: ReturnType<typeof sanitizeAttachment> | null = null;
+      if (body?.fileBase64) {
+        const raw = String(body.fileBase64);
+        if (raw.length > 7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
+          return json({ error: 'Invalid or oversized attachment data.' }, 400);
+        }
+        const bytes = Uint8Array.from(atob(raw), c => c.charCodeAt(0));
+        attachment = sanitizeAttachment(body.fileName, body.fileMime, bytes.byteLength);
+        const extension = attachment.fileName.split('.').pop() || 'bin';
+        attachmentPath = (group.groupType === 'school' ? 'school' : 'class-' + group.className) +
+          '/' + authData.user.id + '/' + crypto.randomUUID() + '.' + extension;
+        const { error: uploadError } = await service.storage.from('sis-chat-attachments')
+          .upload(attachmentPath, bytes, { contentType: attachment.mimeType, upsert: false });
+        if (uploadError) throw uploadError;
+      }
+      const { data: inserted, error } = await service.from('sis_chat_messages').insert({
+        group_type: group.groupType, class_name: group.className,
+        sender_id: authData.user.id, sender_username: profileRow.username,
+        sender_full_name: profileRow.full_name || profileRow.username,
+        message, is_announcement: isAnnouncement,
+        attachment_path: attachmentPath,
+        attachment_name: attachment?.fileName || null,
+        attachment_mime: attachment?.mimeType || null
+      }).select('*').single();
+      if (error) {
+        if (attachmentPath) await service.storage.from('sis-chat-attachments').remove([attachmentPath]);
+        throw error;
+      }
+      return json({ message: mapChatMessage(inserted) });
+    }
+
+    if (action === 'chat-attachment-url') {
+      const id = String(body?.id || '');
+      const { data: message, error } = await service.from('sis_chat_messages')
+        .select('*').eq('id', id).maybeSingle();
+      if (error) throw error;
+      if (!message?.attachment_path) return json({ error: 'Attachment not found.' }, 404);
+      const group = normalizeChatGroup(message.group_type, message.class_name, CHAT_ALLOWED_CLASSES);
+      if (!canAccessChatGroup(chatProfile, group)) return json({ error: 'You do not have permission to access this attachment.' }, 403);
+      const { data, error: signedError } = await service.storage.from('sis-chat-attachments')
+        .createSignedUrl(message.attachment_path, 120, { download: message.attachment_name || true });
+      if (signedError) throw signedError;
+      return json({ url: data.signedUrl });
+    }
+
+    if (action === 'chat-delete') {
+      const id = String(body?.id || '');
+      const { data: message, error } = await service.from('sis_chat_messages')
+        .select('*').eq('id', id).maybeSingle();
+      if (error) throw error;
+      if (!message) return json({ error: 'Message not found.' }, 404);
+      const group = normalizeChatGroup(message.group_type, message.class_name, CHAT_ALLOWED_CLASSES);
+      if (!canAccessChatGroup(chatProfile, group)) return json({ error: 'You do not have permission to access this message.' }, 403);
+      if (message.sender_id !== authData.user.id && !canManageChatGroup(chatProfile, group)) {
+        return json({ error: 'Only the sender or an authorised group manager can delete this message.' }, 403);
+      }
+      const { error: deleteError } = await service.from('sis_chat_messages').delete().eq('id', id);
+      if (deleteError) throw deleteError;
+      if (message.attachment_path) {
+        const { error: storageError } = await service.storage.from('sis-chat-attachments').remove([message.attachment_path]);
+        if (storageError) console.error('Chat attachment cleanup failed:', storageError.message);
+      }
+      return json({ ok: true });
+    }
+
 
     const listProfiles = async () => {
       const { data, error } = await service.from('school_profiles')

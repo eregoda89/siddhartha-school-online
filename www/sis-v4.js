@@ -69,6 +69,7 @@
       ['sisDashboard', 'SIS Home'],
       ['studentInfo', 'Student Information'],
       ['teacherInfo', 'Teacher Information'],
+      ['chat', 'Staff Chat'],
     ];
     if (['teacher','class_teacher','assistant'].includes(user.role)) {
       items.push(['leaveApply', 'Leave Application'], ['myLeave', 'My Leave History']);
@@ -129,8 +130,8 @@
 
   function sisStudentTemplate() {
     const csv = [
-      ['Admission No','Name','Date of Birth','Gender','Parent Name','Parent Phone','Address','Email'].join(','),
-      ['S001','Sample Student','2012-05-20','Female','Parent Name','0771234567','Address','parent@example.com'].join(',')
+      ['Admission No','Name','Date of Birth','Gender','Parent Name','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Email'].join(','),
+      ['S001','Sample Student','2012-05-20','Female','Parent Name','','','','','','parent@example.com'].join(',')
     ].join('\r\n');
     download('SIS_Student_Bulk_Upload_Template.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   }
@@ -144,12 +145,15 @@
       <label>Date of Birth<input id="sisStudentDob" type="date"></label>
       <label>Gender<select id="sisStudentGender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></label>
       <label>Parent / Guardian Name<input id="sisParentName" placeholder="Parent name"></label>
-      <label>Parent Contact Number<input id="sisParentPhone" placeholder="07XXXXXXXX"></label>
+      <label>Student Contact Number<input id="sisStudentPhone" type="tel" placeholder="07XXXXXXXX"></label>
+      <label>Parent Contact Number<input id="sisParentPhone" type="tel" placeholder="07XXXXXXXX"></label>
+      <label>Secondary Contact Number<input id="sisSecondaryContact" type="tel" placeholder="Optional contact"></label>
+      <label>WhatsApp Number<input id="sisWhatsAppNumber" type="tel" placeholder="WhatsApp contact"></label>
       <label class="sis-span-2">Address<input id="sisStudentAddress" placeholder="Home address"></label>
       <label class="sis-span-2">Parent Email<input id="sisParentEmail" type="email" placeholder="Optional email"></label>
     </div><div class="tools"><button onclick="sisAddStudent()">Add Student</button><button class="secondary" onclick="sisStudentTemplate()">Download Bulk Template</button><input id="sisStudentFile" type="file" accept=".xlsx,.csv"><button class="secondary" onclick="sisImportStudents()">Bulk Upload Students</button></div>` : `<div class="notice">View only. Only the assigned Class Teacher or Admin can add, edit or delete students in this class.</div>`;
     return `<section class="panel"><div class="sectionHead"><div><h2>Student Information – ${sisEsc(cls)}</h2><p>Academic year ${sisEsc(db.year)} · ${g.students.length} students</p></div><button class="secondary" onclick="window.print()">Print / Save PDF</button></div>${form}</section>
-      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Contact','Address','Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),sisEsc(s.parentName || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.address || '—'),canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>']))}</section>`;
+      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email','Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),sisEsc(s.parentName || '—'),sisEsc(s.studentPhone || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.secondaryContact || '—'),sisEsc(s.whatsappNumber || '—'),sisEsc(s.address || '—'),sisEsc(s.parentEmail || '—'),canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>']))}</section>`;
   }
 
   window.sisStudentTemplate = sisStudentTemplate;
@@ -164,8 +168,10 @@
     if (duplicateOtherClass) return alert('This admission number is already used in another class for this academic year.');
     group().students.push({
       id, name, dob: $('sisStudentDob').value || '', gender: $('sisStudentGender').value || '',
-      parentName: $('sisParentName').value.trim(), parentPhone: $('sisParentPhone').value.trim(),
-      address: $('sisStudentAddress').value.trim(), parentEmail: $('sisParentEmail').value.trim()
+      parentName: $('sisParentName').value.trim(), studentPhone: $('sisStudentPhone').value.trim(),
+      parentPhone: $('sisParentPhone').value.trim(), secondaryContact: $('sisSecondaryContact').value.trim(),
+      whatsappNumber: $('sisWhatsAppNumber').value.trim(), address: $('sisStudentAddress').value.trim(),
+      parentEmail: $('sisParentEmail').value.trim()
     });
     save(); render();
   };
@@ -175,9 +181,13 @@
     if (!student) return;
     const name = prompt('Student name', student.name); if (name === null || !name.trim()) return;
     const parent = (prompt('Parent / Guardian name', student.parentName || '') ?? student.parentName) || '';
+    const studentPhone = (prompt('Student contact number', student.studentPhone || '') ?? student.studentPhone) || '';
     const phone = (prompt('Parent contact number', student.parentPhone || '') ?? student.parentPhone) || '';
+    const secondary = (prompt('Secondary contact number', student.secondaryContact || '') ?? student.secondaryContact) || '';
+    const whatsapp = (prompt('WhatsApp number', student.whatsappNumber || '') ?? student.whatsappNumber) || '';
     const address = (prompt('Address', student.address || '') ?? student.address) || '';
-    student.name = name.trim(); student.parentName = parent; student.parentPhone = phone; student.address = address;
+    student.name = name.trim(); student.parentName = parent; student.studentPhone = studentPhone;
+    student.parentPhone = phone; student.secondaryContact = secondary; student.whatsappNumber = whatsapp; student.address = address;
     save(); render();
   };
   window.sisDeleteStudent = function (encodedId) {
@@ -212,7 +222,7 @@
         if (existing.has(id) || seen.has(id) || duplicateOtherClass) { errors.push(`Row ${i+1}: Duplicate Admission No ${id}.`); continue; }
         seen.add(id);
         const get = field => ix(field) >= 0 ? clean(row[ix(field)]) : '';
-        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), parentPhone:get('Parent Phone'), address:get('Address'), parentEmail:get('Email') });
+        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email') });
       }
       if (errors.length) throw new Error(errors.slice(0,12).join('\n'));
       if (!pending.length) throw new Error('No valid student rows found.');
@@ -439,7 +449,8 @@
     myLeave: sisMyLeavePage,
     leaveApprovals: sisLeaveApprovalPage,
     leaveReports: sisLeaveReportsPage,
-    leaveSettings: sisLeaveSettingsPage
+    leaveSettings: sisLeaveSettingsPage,
+    chat: () => window.SISChat ? window.SISChat.render() : '<section class="panel"><p>Staff Chat module is unavailable.</p></section>'
   };
 
   const sisBaseRender = render;
@@ -474,6 +485,7 @@
       $('main').innerHTML = sisTopBar() + sisPages[page]();
       document.body.dataset.page = page;
       if (page === 'leaveApply') sisUpdateLeavePreview();
+      if (page === 'chat' && window.SISChat) window.SISChat.mount();
     }
   };
 
