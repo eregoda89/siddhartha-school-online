@@ -65,3 +65,23 @@
 .slideTrack i{display:block;height:100%;border-radius:5px}
 .slideTrack b{position:absolute;right:2px;top:-2px;font-size:7px;line-height:9px;color:#173b70;text-shadow:0 0 2px #fff}
 @media(max-width:760px){.slideRowsGrid{grid-template-columns:1fr}.slideRowsCol{grid-template-rows:none}.slideRow{grid-template-columns:110px minmax(0,1fr)}}
+
+/* In-app document preview fallback for mobile WebViews that block pop-up windows */
+#sisDocumentPreviewModal{position:fixed;inset:0;z-index:999999;overflow:auto;background:#edf3f9;padding:12px;color:#172743;font-family:"Nirmala UI","Iskoola Pota",system-ui,sans-serif}
+#sisDocumentPreviewModal .previewToolbar{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;gap:8px;background:#fff;padding:10px;border:1px solid #dce6f0;border-radius:10px;margin-bottom:12px}
+#sisDocumentPreviewModal .previewToolbar button{min-height:40px;padding:8px 14px;border:0;border-radius:8px;background:#173b70;color:#fff}
+#sisDocumentPreviewModal .previewToolbar .close{background:#e5edf7;color:#173b70}
+#sisDocumentPreviewModal .sis-document-header{display:flex;align-items:center;gap:12px;padding:12px;background:#fff;border-bottom:3px solid #26b6a8}
+#sisDocumentPreviewModal .sis-document-header img{width:54px;height:54px;object-fit:contain}
+#sisDocumentPreviewModal #docRoot{background:#fff;max-width:1500px;margin:auto}
+#sisDocumentPreviewModal #docRoot .scroll,#sisDocumentPreviewModal #docRoot .matrixWrap{overflow:visible!important}
+#sisDocumentPreviewModal #printDeck{display:block!important}
+@media print{
+  body:has(#sisDocumentPreviewModal)>*:not(#sisDocumentPreviewModal){display:none!important}
+  #sisDocumentPreviewModal{position:static!important;inset:auto!important;overflow:visible!important;padding:0!important;background:#fff!important}
+  #sisDocumentPreviewModal .previewToolbar{display:none!important}
+  #sisDocumentPreviewModal .sis-document-header{margin:0 0 5mm;padding:0 0 3mm}
+  #sisDocumentPreviewModal #docRoot{max-width:none!important}
+  #sisDocumentPreviewModal .slide{break-after:page}
+  #sisDocumentPreviewModal .slide:last-child{break-after:auto}
+}

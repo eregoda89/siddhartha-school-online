@@ -45,16 +45,28 @@
   }
   function cloneStyles(){const links=Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(link=>'<link rel="stylesheet" href="'+xmlEscape(link.href)+'">').join('');const styles=Array.from(document.querySelectorAll('style')).map(style=>'<style>'+String(style.textContent||'').replace(/<\/style/gi,'<\\/style')+'</style>').join('');return links+styles;}
   function openPreview(contentHtml,title,orientation,options){
-    const opts=options||{},w=window.open('about:blank','_blank');if(!w){alert('Document preview was blocked. Allow pop-ups for the SIS application and try again.');return null;}
-    const deck=!!opts.deck,logo=xmlEscape(new URL('./sis-logo.png',window.location.href).href);
+    const opts=options||{},deck=!!opts.deck,logo=xmlEscape(new URL('./sis-logo.png',window.location.href).href);
     const docHeader=deck?'':'<header class="sis-document-header"><img src="'+logo+'" alt=""><div><b>SIDDHARTHA CENTRAL COLLEGE – UKUWELA</b><span>'+xmlEscape(title)+'</span><small>Academic Year '+xmlEscape(typeof db!=='undefined'?db.year:'')+' · Generated '+new Date().toLocaleString()+'</small></div></header>';
-    const bodyContent=deck?contentHtml:'<main id="docRoot">'+contentHtml+'</main>',pageSize=orientation==='portrait'?'portrait':'landscape';
+    const bodyContent=deck?contentHtml:'<main id="docRoot">'+contentHtml+'</main>';
+    const w=window.open('about:blank','_blank');
+    if(!w){
+      const modal=document.createElement('div');
+      modal.id='sisDocumentPreviewModal';
+      modal.className='docPreview'+(deck?' deckPrinting':'');
+      modal.innerHTML='<div class="previewToolbar"><button onclick="SISExport.printModal()">Print / Save PDF</button><button class="close" onclick="SISExport.closePreview()">Close Preview</button></div>'+docHeader+bodyContent;
+      document.body.appendChild(modal);
+      if(opts.autoPrint)setTimeout(()=>{try{window.print();}catch(error){console.error('SIS print failed:',error);}},700);
+      return modal;
+    }
+    const pageSize=orientation==='portrait'?'portrait':'landscape';
     const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="'+xmlEscape(window.location.href)+'"><title>'+xmlEscape(title)+'</title>'+cloneStyles()+
       '<style>body.docPreview{display:block!important;min-height:100vh;background:#edf3f9;color:#172743;padding:18px;font-family:"Nirmala UI","Iskoola Pota",system-ui,sans-serif}.previewToolbar{position:sticky;top:0;z-index:9999;display:flex;gap:10px;align-items:center;justify-content:flex-end;background:#fff;border:1px solid #dce6f0;border-radius:10px;padding:10px;margin:0 auto 14px;max-width:1500px}.previewToolbar button{padding:9px 14px;border:0;border-radius:7px;background:#173b70;color:#fff;cursor:pointer}.previewToolbar .close{background:#e5edf7;color:#173b70}.sis-document-header{display:flex;align-items:center;gap:14px;max-width:1500px;margin:0 auto 12px;padding:12px 16px;background:#fff;border-bottom:3px solid #26b6a8}.sis-document-header img{width:58px;height:58px;object-fit:contain}.sis-document-header div{display:flex;flex-direction:column;gap:3px}.sis-document-header b{font-size:16px;color:#173b70}.sis-document-header span{font-size:14px;font-weight:700}.sis-document-header small{font-size:11px;color:#64748b}#docRoot{max-width:1500px;margin:0 auto;padding:0;background:#fff;border-radius:10px}#docRoot .panel{break-inside:auto}#docRoot .scroll,#docRoot .matrixWrap{overflow:visible!important}.sis-print-value{display:inline-block;white-space:pre-wrap;overflow-wrap:anywhere}.docPreview #printDeck{display:block!important}.docPreview .slide{margin:0 auto 10px}.docPreview .slide:last-child{page-break-after:auto}@page{size:A4 '+pageSize+';margin:8mm}@media print{body.docPreview{padding:0!important;background:#fff!important}.previewToolbar{display:none!important}.sis-document-header{margin:0 0 5mm;padding:0 0 3mm;background:#fff;box-shadow:none}#docRoot{max-width:none!important;border-radius:0}.panel{box-shadow:none!important}#docRoot .scroll,#docRoot .matrixWrap{overflow:visible!important}table{break-inside:auto}tr{break-inside:avoid}.slide{break-after:page}.slide:last-child{break-after:auto}}</style></head><body class="docPreview'+(deck?' deckPrinting':'')+'"><div class="previewToolbar"><button onclick="window.print()">Print / Save PDF</button><button class="close" onclick="window.close()">Close Preview</button></div>'+docHeader+bodyContent+'</body></html>';
     w.document.open();w.document.write(html);w.document.close();
     if(opts.autoPrint){let started=false;const trigger=()=>{if(started)return;started=true;try{w.focus();w.print();}catch(error){console.error('SIS print failed:',error);}};w.addEventListener('load',()=>setTimeout(trigger,500),{once:true});setTimeout(trigger,1200);}
     return w;
   }
+  function printModal(){const modal=document.getElementById('sisDocumentPreviewModal');if(!modal)return false;window.print();return true;}
+  function closePreview(){const modal=document.getElementById('sisDocumentPreviewModal');if(modal)modal.remove();}
   function previewCurrent(){const main=document.getElementById('main');if(!main)return alert('The current report is not available.');const clone=cleanClone(main),content=clone.innerHTML;if(!content.trim())return alert('There is no document content to preview.');return openPreview(content,'SIS '+(typeof page!=='undefined'?page:'Report'),document.getElementById('sisPrintOrientation')?.value||'landscape',{autoPrint:false});}
   function printCurrent(options){const main=document.getElementById('main');if(!main)return alert('The current report is not available.');const clone=cleanClone(main),content=clone.innerHTML;if(!content.trim())return alert('There is no document content to print.');const opts=options||{};return openPreview(content,opts.title||('SIS '+(typeof page!=='undefined'?page:'Report')),opts.orientation||document.getElementById('sisPrintOrientation')?.value||'landscape',{autoPrint:true});}
   function previewHtml(contentHtml,title,orientation,options){return openPreview(contentHtml,title||'SIS Report',orientation||'landscape',options||{});}
@@ -96,7 +108,7 @@
         name:className+' T'+term+' Marks',
         rows:[['Admission No','Student Name',...(g.subjects||[])],...(g.students||[]).map(s=>[s.id,s.name,...(g.subjects||[]).map(subject=>val(g,term,s.id,subject)??'')])]
       }));
-      await downloadSheets(sheets,'SIS-All-Marks-'+db.year+'-T'+term+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
+      save();await downloadSheets(sheets,'SIS-All-Marks-'+db.year+'-T'+term+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
       setStatus('Whole-school marks workbook downloaded.');return true;
     }catch(error){alert('All marks export failed: '+error.message);return false;}
   }
@@ -137,7 +149,7 @@
   function setOrientation(value){const orientation=value==='portrait'?'portrait':'landscape',select=document.getElementById('sisPrintOrientation');if(select&&select.value!==orientation)select.value=orientation;}
   function attach(){const main=document.getElementById('main');if(!main||typeof user==='undefined'||!user||document.getElementById('sisExportToolbar'))return;const header=document.createElement('div');header.id='sisPrintHeader';header.innerHTML='<div class="sis-print-brand"><b>SIDDHARTHA CENTRAL COLLEGE – UKUWELA</b><span>Siddhartha Information System · 4.2.0</span></div><div class="sis-print-meta">Academic Year: '+(typeof db!=='undefined'?xmlEscape(db.year||''):'')+(typeof cls!=='undefined'&&cls?' · Class: '+xmlEscape(cls):'')+(typeof term!=='undefined'?' · Term: '+xmlEscape(term):'')+'</div>';main.insertAdjacentElement('afterbegin',header);main.insertAdjacentHTML('afterbegin',toolbarHtml());}
   root.SISExportCore={xmlEscape,columnName,safeSheetName,buildWorkbookParts};
-  root.SISExport={xmlEscape,columnName,safeSheetName,buildWorkbookParts,collectSheets,exportCurrent,previewCurrent,printCurrent,previewHtml,printHtml,setOrientation,attach,exportCurrentStudents,exportAllStudents,exportAllMarks,exportStudentReport,printStudentReport};
+  root.SISExport={xmlEscape,columnName,safeSheetName,buildWorkbookParts,collectSheets,exportCurrent,previewCurrent,printCurrent,previewHtml,printHtml,setOrientation,attach,exportCurrentStudents,exportAllStudents,exportAllMarks,exportStudentReport,printStudentReport,printModal,closePreview};
   let observer=null;
   function observeMain(){if(typeof document==='undefined'||typeof MutationObserver==='undefined')return;const main=document.getElementById('main');if(!main||observer)return;observer=new MutationObserver(()=>attach());observer.observe(main,{childList:true,subtree:true});attach();}
   observeMain();
