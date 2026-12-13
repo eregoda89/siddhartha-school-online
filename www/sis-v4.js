@@ -130,8 +130,8 @@
 
   function sisStudentTemplate() {
     const csv = [
-      ['Admission No','Name','Date of Birth','Gender','Parent Name','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Email'].join(','),
-      ['S001','Sample Student','2012-05-20','Female','Parent Name','','','','','','parent@example.com'].join(',')
+      ['Admission No','Name','Date of Birth','Gender','Parent Name','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Email',...sisCustomFieldDefs('students').map(f=>f.label)].join(','),
+      ['S001','Sample Student','2012-05-20','Female','Parent Name','','','','','','parent@example.com',...sisCustomFieldDefs('students').map(()=> '')].join(',')
     ].join('\r\n');
     download('SIS_Student_Bulk_Upload_Template.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   }
@@ -146,13 +146,13 @@
     if (!sisManager()) return '';
     const defs=sisCustomFieldDefs(kind);
     const rows=defs.map((field,index)=>[sisEsc(field.label),sisEsc(field.type),field.required?'Required':'Optional',
-      '<button class="secondary" onclick="sisEditCustomField(\\''+kind+'\\','+index+')">Edit</button> <button class="danger" onclick="sisDeleteCustomField(\\''+kind+'\\','+index+')">Remove</button>']);
+      '<button class="secondary" onclick="sisEditCustomField(\''+kind+'\','+index+')">Edit</button> <button class="danger" onclick="sisDeleteCustomField(\''+kind+'\','+index+')">Remove</button>']);
     return '<section class="panel sis-custom-fields"><h3>Additional '+(kind==='students'?'Student':'Teacher')+' Fields</h3><p>Add optional or required information fields without changing the existing database structure.</p>'+
       '<div class="sis-form-grid"><label>Field name<input id="sisFieldLabel_'+kind+'" maxlength="60" placeholder="e.g. Blood Group"></label>'+
       '<label>Field type<select id="sisFieldType_'+kind+'"><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Dropdown</option><option value="checkbox">Checkbox</option></select></label>'+
       '<label>Dropdown options<input id="sisFieldOptions_'+kind+'" placeholder="A+, A-, B+, O+"></label>'+
       '<label>Requirement<select id="sisFieldRequired_'+kind+'"><option value="false">Optional</option><option value="true">Required</option></select></label></div>'+
-      '<div class="tools"><button onclick="sisAddCustomField(\\''+kind+'\\')">Add Field</button></div>'+
+      '<div class="tools"><button onclick="sisAddCustomField(\''+kind+'\')">Add Field</button></div>'+
       (rows.length?table(['Field','Type','Requirement','Action'],rows):'<p class="muted">No additional fields have been created.</p>')+'</section>';
   }
   function sisCustomFieldInputs(kind,values) {
@@ -213,9 +213,10 @@
       <label>WhatsApp Number<input id="sisWhatsAppNumber" type="tel" placeholder="WhatsApp contact"></label>
       <label class="sis-span-2">Address<input id="sisStudentAddress" placeholder="Home address"></label>
       <label class="sis-span-2">Parent Email<input id="sisParentEmail" type="email" placeholder="Optional email"></label>
+      ${sisCustomFieldInputs('students')}
     </div><div class="tools"><button onclick="sisAddStudent()">Add Student</button><button class="secondary" onclick="sisStudentTemplate()">Download Bulk Template</button><input id="sisStudentFile" type="file" accept=".xlsx,.csv"><button class="secondary" onclick="sisImportStudents()">Bulk Upload Students</button></div>` : `<div class="notice">View only. Only the assigned Class Teacher or Admin can add, edit or delete students in this class.</div>`;
-    return `<section class="panel"><div class="sectionHead"><div><h2>Student Information – ${sisEsc(cls)}</h2><p>Academic year ${sisEsc(db.year)} · ${g.students.length} students</p></div><button class="secondary" onclick="window.print()">Print / Save PDF</button></div>${form}</section>
-      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email','Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),sisEsc(s.parentName || '—'),sisEsc(s.studentPhone || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.secondaryContact || '—'),sisEsc(s.whatsappNumber || '—'),sisEsc(s.address || '—'),sisEsc(s.parentEmail || '—'),canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>']))}</section>`;
+    return `<section class="panel"><div class="sectionHead"><div><h2>Student Information – ${sisEsc(cls)}</h2><p>Academic year ${sisEsc(db.year)} · ${g.students.length} students</p></div><button class="secondary" onclick="SISExport.printCurrent()">Print / Save PDF</button></div>${form}</section>${sisCustomFieldEditor('students')}
+      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email',...sisCustomFieldDefs('students').map(f=>f.label),'Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),sisEsc(s.parentName || '—'),sisEsc(s.studentPhone || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.secondaryContact || '—'),sisEsc(s.whatsappNumber || '—'),sisEsc(s.address || '—'),sisEsc(s.parentEmail || '—'),...sisCustomFieldDefs('students').map(f=>sisEsc(s.customFields?.[f.key]??'—')),canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>']))}</section>`;
   }
 
   window.sisStudentTemplate = sisStudentTemplate;
@@ -233,24 +234,29 @@
       parentName: $('sisParentName').value.trim(), studentPhone: $('sisStudentPhone').value.trim(),
       parentPhone: $('sisParentPhone').value.trim(), secondaryContact: $('sisSecondaryContact').value.trim(),
       whatsappNumber: $('sisWhatsAppNumber').value.trim(), address: $('sisStudentAddress').value.trim(),
-      parentEmail: $('sisParentEmail').value.trim()
+      parentEmail: $('sisParentEmail').value.trim(), customFields: sisReadCustomFieldInputs('students')
     });
     save(); render();
   };
   window.sisEditStudent = function (encodedId) {
     if (!sisCanEditClass()) return alert('You can edit only your assigned class.');
-    const id = decodeURIComponent(encodedId), student = group().students.find(s => String(s.id) === id);
-    if (!student) return;
-    const name = prompt('Student name', student.name); if (name === null || !name.trim()) return;
-    const parent = (prompt('Parent / Guardian name', student.parentName || '') ?? student.parentName) || '';
-    const studentPhone = (prompt('Student contact number', student.studentPhone || '') ?? student.studentPhone) || '';
-    const phone = (prompt('Parent contact number', student.parentPhone || '') ?? student.parentPhone) || '';
-    const secondary = (prompt('Secondary contact number', student.secondaryContact || '') ?? student.secondaryContact) || '';
-    const whatsapp = (prompt('WhatsApp number', student.whatsappNumber || '') ?? student.whatsappNumber) || '';
-    const address = (prompt('Address', student.address || '') ?? student.address) || '';
-    student.name = name.trim(); student.parentName = parent; student.studentPhone = studentPhone;
-    student.parentPhone = phone; student.secondaryContact = secondary; student.whatsappNumber = whatsapp; student.address = address;
-    save(); render();
+    const id=decodeURIComponent(encodedId),student=group().students.find(s=>String(s.id)===id);
+    if(!student)return;
+    const name=prompt('Student name',student.name);if(name===null||!name.trim())return;
+    const dob=prompt('Date of birth (YYYY-MM-DD)',student.dob||'');if(dob===null)return;
+    const gender=prompt('Gender',student.gender||'');if(gender===null)return;
+    const parent=(prompt('Parent / Guardian name',student.parentName||'')??student.parentName)||'';
+    const studentPhone=(prompt('Student contact number',student.studentPhone||'')??student.studentPhone)||'';
+    const phone=(prompt('Parent contact number',student.parentPhone||'')??student.parentPhone)||'';
+    const secondary=(prompt('Secondary contact number',student.secondaryContact||'')??student.secondaryContact)||'';
+    const whatsapp=(prompt('WhatsApp number',student.whatsappNumber||'')??student.whatsappNumber)||'';
+    const address=(prompt('Address',student.address||'')??student.address)||'';
+    const email=(prompt('Parent email',student.parentEmail||'')??student.parentEmail)||'';
+    student.customFields ||= {};
+    for(const field of sisCustomFieldDefs('students')){const value=prompt(field.label,student.customFields[field.key]??'');if(value===null)return;student.customFields[field.key]=value;}
+    student.name=name.trim();student.dob=dob;student.gender=gender;student.parentName=parent;student.studentPhone=studentPhone;
+    student.parentPhone=phone;student.secondaryContact=secondary;student.whatsappNumber=whatsapp;student.address=address;student.parentEmail=email;
+    save();render();
   };
   window.sisDeleteStudent = function (encodedId) {
     if (!sisCanEditClass()) return alert('You can edit only your assigned class.');
@@ -284,7 +290,7 @@
         if (existing.has(id) || seen.has(id) || duplicateOtherClass) { errors.push(`Row ${i+1}: Duplicate Admission No ${id}.`); continue; }
         seen.add(id);
         const get = field => ix(field) >= 0 ? clean(row[ix(field)]) : '';
-        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email') });
+        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email'), customFields:Object.fromEntries(sisCustomFieldDefs('students').map(f=>[f.key,get(f.label)])) });
       }
       if (errors.length) throw new Error(errors.slice(0,12).join('\n'));
       if (!pending.length) throw new Error('No valid student rows found.');
