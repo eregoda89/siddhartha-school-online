@@ -59,11 +59,85 @@
   function printCurrent(options){const main=document.getElementById('main');if(!main)return alert('The current report is not available.');const clone=cleanClone(main),content=clone.innerHTML;if(!content.trim())return alert('There is no document content to print.');const opts=options||{};return openPreview(content,opts.title||('SIS '+(typeof page!=='undefined'?page:'Report')),opts.orientation||document.getElementById('sisPrintOrientation')?.value||'landscape',{autoPrint:true});}
   function previewHtml(contentHtml,title,orientation,options){return openPreview(contentHtml,title||'SIS Report',orientation||'landscape',options||{});}
   function printHtml(contentHtml,title,orientation,options){return openPreview(contentHtml,title||'SIS Report',orientation||'landscape',Object.assign({},options||{},{autoPrint:true}));}
+  
+  async function downloadSheets(sheets,filename){
+    if(!sheets.length)throw new Error('There is no report data to export.');
+    if(typeof JSZip==='undefined')throw new Error('Excel export library is not loaded. Refresh the app and try again.');
+    if(typeof download!=='function')throw new Error('Download service is not available.');
+    const zip=new JSZip();
+    Object.entries(buildWorkbookParts(sheets)).forEach(([path,content])=>zip.file(path,content));
+    const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
+    if(!blob||!blob.size)throw new Error('The Excel workbook is empty.');
+    await download(filename,blob,MIME);
+    return true;
+  }
+  function studentFields(){return Array.isArray(db.customFields?.students)?db.customFields.students:[];}
+  function studentRows(g){
+    const fields=studentFields();
+    return [['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email',...fields.map(f=>f.label)],
+      ...g.students.map(s=>[s.id,s.name,s.dob||'',s.gender||'',s.parentName||'',s.studentPhone||'',s.parentPhone||'',s.secondaryContact||'',s.whatsappNumber||'',s.address||'',s.parentEmail||'',...fields.map(f=>s.customFields?.[f.key]??'')])];
+  }
+  async function exportCurrentStudents(){
+    try{if(!user||!allowed().includes(cls))throw new Error('You do not have access to this class.');const g=group();await downloadSheets([{name:cls+' Students',rows:studentRows(g)}],'SIS-Class-'+cls+'-Students-'+db.year+'-'+new Date().toISOString().slice(0,10)+'.xlsx');setStatus('Class student register downloaded.');return true;}
+    catch(error){alert('Student export failed: '+error.message);return false;}
+  }
+  async function exportAllStudents(){
+    try{
+      if(!user||!['admin','principal'].includes(user.role))throw new Error('Only Principal/Admin can download the whole-school student register.');
+      const sheets=Object.entries(year().classes||{}).filter(([,g])=>(g.students||[]).length).map(([className,g])=>({name:className+' Students',rows:studentRows(g)}));
+      await downloadSheets(sheets,'SIS-All-Students-'+db.year+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
+      setStatus('Whole-school student register downloaded.');return true;
+    }catch(error){alert('Whole-school student export failed: '+error.message);return false;}
+  }
+  async function exportAllMarks(){
+    try{
+      if(!user||!['admin','principal'].includes(user.role))throw new Error('Only Principal/Admin can download all classes marks.');
+      const sheets=Object.entries(year().classes||{}).filter(([,g])=>(g.students||[]).length).map(([className,g])=>({
+        name:className+' T'+term+' Marks',
+        rows:[['Admission No','Student Name',...(g.subjects||[])],...(g.students||[]).map(s=>[s.id,s.name,...(g.subjects||[]).map(subject=>val(g,term,s.id,subject)??'')])]
+      }));
+      await downloadSheets(sheets,'SIS-All-Marks-'+db.year+'-T'+term+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
+      setStatus('Whole-school marks workbook downloaded.');return true;
+    }catch(error){alert('All marks export failed: '+error.message);return false;}
+  }
+  function studentReportData(encodedId){
+    const id=decodeURIComponent(encodedId),g=group(),s=g.students.find(x=>String(x.id)===id);
+    if(!s)throw new Error('Student not found in the selected class.');
+    if(!user||!allowed().includes(cls))throw new Error('You do not have access to this student.');
+    const marks=(g.subjects||[]).map(subject=>[subject,val(g,1,id,subject)??'',val(g,2,id,subject)??'',val(g,3,id,subject)??'',val(g,term,id,subject)??'']);
+    const values=marks.map(row=>row[4]).filter(v=>typeof v==='number'&&Number.isFinite(v));
+    const avg=values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
+    const pass=values.filter(v=>v>=40).length,fail=values.filter(v=>v<40).length;
+    const rank=typeof ranks==='function'?ranks(g,term)[id]:'—';
+    const saved=s.attendanceSummaries?.[term];
+    const attendance=saved?{p:saved.present,a:saved.absent,rate:saved.rate}:(typeof attendanceStudent==='function'?attendanceStudent(g,id):null);
+    return {id,g,s,marks,avg,pass,fail,rank,attendance,saved};
+  }
+  function studentReportHtml(encodedId){
+    const d=studentReportData(encodedId);
+    const summary=[['Admission No',d.id],['Student Name',d.s.name],['Class',cls],['Academic Year',db.year],['Term',term],['Average',d.avg===null?'—':d.avg.toFixed(2)],['Rank',d.rank],['Pass / Fail',d.pass+' / '+d.fail],['Attendance',d.attendance?.rate==null?'—':Number(d.attendance.rate).toFixed(1)+'%']];
+    const summaryHtml=summary.map(row=>'<tr><th>'+xmlEscape(row[0])+'</th><td>'+xmlEscape(row[1])+'</td></tr>').join('');
+    const marksHtml=d.marks.map(row=>'<tr>'+row.map(value=>'<td>'+xmlEscape(value)+'</td>').join('')+'</tr>').join('');
+    return '<section class="panel"><h2>Student Academic Report</h2><p>'+xmlEscape(d.s.name)+' · '+xmlEscape(cls)+' · Academic Year '+xmlEscape(db.year)+' · Term '+xmlEscape(term)+'</p><table><tbody>'+summaryHtml+'</tbody></table><h3>Subject-wise Marks</h3><table><thead><tr><th>Subject</th><th>Term 1</th><th>Term 2</th><th>Term 3</th><th>Selected Term</th></tr></thead><tbody>'+marksHtml+'</tbody></table><p>AB = Absent · NS = Not Selected · Blank = Not entered. Attendance summary is based on saved term attendance data when available.</p></section>';
+  }
+  async function exportStudentReport(encodedId){
+    try{
+      const d=studentReportData(encodedId);
+      const summary=[['Metric','Value'],['Admission No',d.id],['Student Name',d.s.name],['Class',cls],['Academic Year',db.year],['Term',term],['Average',d.avg===null?'':Number(d.avg.toFixed(2))],['Rank',d.rank],['Pass',d.pass],['Fail',d.fail],['Attendance %',d.attendance?.rate??'']];
+      await downloadSheets([{name:'Summary',rows:summary},{name:'Subject Marks',rows:[['Subject','Term 1','Term 2','Term 3','Selected Term'],...d.marks]}],'SIS-Student-'+d.id+'-'+db.year+'-T'+term+'-Report.xlsx');
+      setStatus('Individual student report downloaded.');return true;
+    }catch(error){alert('Student report export failed: '+error.message);return false;}
+  }
+  function printStudentReport(encodedId){
+    try{const d=studentReportData(encodedId);return previewHtml(studentReportHtml(encodedId),'Student Report – '+d.s.name,'portrait');}
+    catch(error){alert('Student report preview failed: '+error.message);return null;}
+  }
+
   function toolbarHtml(){return '<section class="panel sis-export-toolbar noPrint" id="sisExportToolbar"><div class="sis-export-label"><b>Export & Print</b><small>Preview the actual report before printing or saving as PDF.</small></div><label class="sis-print-select">Page layout <select id="sisPrintOrientation" onchange="SISExport.setOrientation(this.value)"><option value="landscape" selected>A4 Landscape</option><option value="portrait">A4 Portrait</option></select></label><button class="secondary" onclick="SISExport.exportCurrent()">Download Excel</button><button class="secondary" onclick="SISExport.previewCurrent()">Preview Document</button><button onclick="SISExport.printCurrent()">Print / Save PDF</button><span id="sisExportStatus" role="status"></span></section>';}
   function setOrientation(value){const orientation=value==='portrait'?'portrait':'landscape',select=document.getElementById('sisPrintOrientation');if(select&&select.value!==orientation)select.value=orientation;}
   function attach(){const main=document.getElementById('main');if(!main||typeof user==='undefined'||!user||document.getElementById('sisExportToolbar'))return;const header=document.createElement('div');header.id='sisPrintHeader';header.innerHTML='<div class="sis-print-brand"><b>SIDDHARTHA CENTRAL COLLEGE – UKUWELA</b><span>Siddhartha Information System · 4.2.0</span></div><div class="sis-print-meta">Academic Year: '+(typeof db!=='undefined'?xmlEscape(db.year||''):'')+(typeof cls!=='undefined'&&cls?' · Class: '+xmlEscape(cls):'')+(typeof term!=='undefined'?' · Term: '+xmlEscape(term):'')+'</div>';main.insertAdjacentElement('afterbegin',header);main.insertAdjacentHTML('afterbegin',toolbarHtml());}
   root.SISExportCore={xmlEscape,columnName,safeSheetName,buildWorkbookParts};
-  root.SISExport={xmlEscape,columnName,safeSheetName,buildWorkbookParts,collectSheets,exportCurrent,previewCurrent,printCurrent,previewHtml,printHtml,setOrientation,attach};
+  root.SISExport={xmlEscape,columnName,safeSheetName,buildWorkbookParts,collectSheets,exportCurrent,previewCurrent,printCurrent,previewHtml,printHtml,setOrientation,attach,exportCurrentStudents,exportAllStudents,exportAllMarks,exportStudentReport,printStudentReport};
   let observer=null;
   function observeMain(){if(typeof document==='undefined'||typeof MutationObserver==='undefined')return;const main=document.getElementById('main');if(!main||observer)return;observer=new MutationObserver(()=>attach());observer.observe(main,{childList:true,subtree:true});attach();}
   observeMain();
