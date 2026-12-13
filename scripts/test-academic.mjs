@@ -70,5 +70,8 @@ const changedSummary=structuredClone(lockedClass);changedSummary.students[0].att
 assert.match(lockedTermEditError(lockedClass,changedSummary,termDates,termDates,'10-A'),/locked/i,'Saved term attendance summaries must not change after locking.');
 const changedRange={1:{start:'2026-01-02',end:'2026-03-31'}};
 assert.match(lockedTermEditError(lockedClass,structuredClone(lockedClass),termDates,changedRange,'10-A'),/locked/i,'Official date ranges for a locked term must not change.');
+const unlockedClass=structuredClone(lockedClass);unlockedClass.locks={};
+const noDatesLock={...structuredClone(unlockedClass),locks:{1:true}};
+assert.match(lockedTermEditError(unlockedClass,noDatesLock,{}, {},'10-A'),/dates/i,'The server must reject locking a term without official dates.');
 
 console.log('SIS 4.2.1 account UI, Principal dashboard, student tables, chat diagnostics and term-lock tests passed.');

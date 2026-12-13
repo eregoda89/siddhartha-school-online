@@ -27,7 +27,10 @@ function termNotes(notes, term) {
  */
 export function lockedTermEditError(currentClass, nextClass, currentTermDates, nextTermDates, className) {
   for (const term of [1, 2, 3]) {
-    if (currentClass?.locks?.[term] !== true) continue;
+    const wasLocked=currentClass?.locks?.[term]===true;
+    const willBeLocked=nextClass?.locks?.[term]===true;
+    if(!wasLocked&&willBeLocked){const newRange=nextTermDates?.[term]||nextTermDates?.[String(term)];if(!newRange?.start||!newRange?.end)return 'Set official start and end dates for Term '+term+' before locking '+className+'.';}
+    if(!wasLocked)continue;
     const label = 'Term ' + term + ' for ' + className + ' is locked. Unlock the term before changing its records.';
     if (!nextClass) return label;
     if (!same(currentClass.marks?.[term] || {}, nextClass.marks?.[term] || {})) return label;
