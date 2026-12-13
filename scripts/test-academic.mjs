@@ -13,7 +13,7 @@ for(const subject of ['Buddhism','Sinhala','History','Art','Dancing','Music','Si
 for(const subject of ['Economics','Business Studies','Accounts','IT','Geography','Arts','Sinhala','Political Science','Home Science','Buddhist Civilization','Media','Dancing']){
   assert.ok(app.includes("'"+subject+"'"),'Grade 12/13 subject missing: '+subject);
 }
-assert.ok(app.includes("Close Term '+term+' for ALL classes"),'School-wide term lock must be present.');
+assert.ok(app.includes('g.locks[current]=true'),'School-wide term lock must set the persisted class lock flag.');
 assert.ok(sis.includes('window.sisUnlockTerm'),'Reasoned term unlock control must be present.');
 assert.ok(sis.includes('Term Lock / Unlock History'),'Term lock history must be displayed.');
 assert.ok(sis.includes("sisCustomFieldEditor('students')"),'Student custom fields must be connected to the form.');
@@ -21,7 +21,7 @@ assert.ok(sis.includes("sisCustomFieldEditor('teachers')"),'Teacher custom field
 assert.ok(attendance.includes('termAttendanceSummary'),'Term attendance calculation must be present.');
 assert.ok(attendance.includes('if(changed)save();'),'Term attendance must auto-save to student profiles.');
 assert.ok(analytics.includes('mobileMarksCards'),'Mobile marks report layout must be present.');
-assert.ok(analytics.includes('slideRowsGrid'),'Presentation subject rows must use a readable two-column layout.');
+assert.ok(analytics.includes('slideMarksTable'),'Student presentation must show a subject marks table.');
 
 import { lockedTermEditError } from '../supabase/functions/_shared/term-lock-core.mjs';
 const accountUI=read('www/sis-v4.js');
