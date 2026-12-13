@@ -122,7 +122,7 @@
     const pass=values.filter(v=>v>=40).length,fail=values.filter(v=>v<40).length;
     const rank=typeof ranks==='function'?ranks(g,term)[id]:'—';
     const saved=s.attendanceSummaries?.[term];
-    const attendance=saved?{p:saved.present,a:saved.absent,rate:saved.rate}:(typeof attendanceStudent==='function'?attendanceStudent(g,id):null);
+    const attendance=saved?{p:saved.present,a:saved.absent,rate:saved.rate}:null;
     return {id,g,s,marks,avg,pass,fail,rank,attendance,saved};
   }
   function studentReportHtml(encodedId){

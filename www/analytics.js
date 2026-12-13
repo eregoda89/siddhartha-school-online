@@ -35,7 +35,7 @@ let deck=[],deckIndex=0,deckType='student';const termColors=['#4789d6','#26b6a8'
 function buildDeck(kind){
   let g=group(),o=overview(g,term),r=ranks(g,term);
   if(kind==='student')return g.students.map(s=>{
-    let x=calc(g,term,s.id),saved=s.attendanceSummaries?.[term],a=saved?{p:saved.present,a:saved.absent,rate:saved.rate}:attendanceStudent(g,s.id);
+    let x=calc(g,term,s.id),saved=s.attendanceSummaries?.[term],a=saved?{p:saved.present,a:saved.absent,rate:saved.rate}:{p:0,a:0,rate:null};
     let rows=g.subjects.map(q=>({label:q,values:[1,2,3].slice(0,term).map(t=>val(g,t,s.id,q))}));
     let strong=rows.filter(z=>numeric(z.values.at(-1))&&z.values.at(-1)>=60).map(z=>z.label);
     let weak=rows.filter(z=>numeric(z.values.at(-1))&&z.values.at(-1)<40).map(z=>z.label);
@@ -60,7 +60,7 @@ function meeting(){let g=group();return hero('රැස්වීම් සඳහ
 function slideList(a,n=5){return esc(a.slice(0,n).join(' · ')||'—')+(a.length>n?` <small>+${a.length-n} more</small>`:'')}
 function slideBody(d,i,n){
   const half=Math.ceil((d.rows||[]).length/2);
-  const rowHtml=list=>'<div class="slideRowsCol">'+list.map(z=>'<div class="slideRow"><span title="'+esc(z.label)+'">'+esc(z.label)+'</span><div class="slideTrackList">'+z.values.map((v,j)=>'<div class="slideTrack"><i style="background:'+termColors[j]+';width:'+(numeric(v)?v:0)+'%"></i><b>'+esc(v??'—')+'</b></div>').join('')+'</div></div>').join('')+'</div>';
+  const rowHtml=list=>'<div class="slideRowsCol" style="--rows:'+Math.max(1,list.length)+'">'+list.map(z=>'<div class="slideRow"><span title="'+esc(z.label)+'">'+esc(z.label)+'</span><div class="slideTrackList">'+z.values.map((v,j)=>'<div class="slideTrack"><i style="background:'+termColors[j]+';width:'+(numeric(v)?v:0)+'%"></i><b>'+esc(v??'—')+'</b></div>').join('')+'</div></div>').join('')+'</div>';
   const studentGraph=d.kind==='student'?'<div class="slideRowsGrid">'+rowHtml((d.rows||[]).slice(0,half))+rowHtml((d.rows||[]).slice(half))+'</div><div class="legendInline">'+d.averages.map((x,j)=>'<span style="color:'+termColors[j]+'">● T'+(j+1)+': '+fmt(x)+'</span>').join('')+'</div>':donut(d.bands,bandNames,palette,String(d.bands.reduce((a,b)=>a+b,0)),'Marks')+bandsBar(d.bands);
   const metrics=d.metrics.map(pair=>'<div><small>'+esc(pair[0])+'</small><b>'+esc(pair[1])+'</b></div>').join('');
   const detail='<div class="slideInsights"><div><h3>ශක්තිමත් · Strengths ('+d.strong.length+')</h3><p>'+slideList(d.strong,d.kind==='student'?20:6)+'</p></div><div class="risk"><h3>අවධානය · Needs support ('+d.weak.length+')</h3><p>'+slideList(d.weak,d.kind==='student'?20:8)+'</p></div><div><h3>සටහන් / Notes</h3><p>'+esc(d.notes||'—')+'</p></div><div><h3>Next steps</h3><p>'+esc(d.advice)+'</p></div></div>';
