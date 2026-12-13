@@ -596,6 +596,23 @@
     catch (error) { alert(`Could not remove holiday: ${error.message}`); }
   };
 
+
+  function sisAcademicSettingsPage(){
+    if(!sisManager())return '';
+    const ranges=year().termDates||{};
+    return '<section class="panel"><h2>Academic Year & Term Calendar</h2><p>Set the official date range for each term. Monthly and term attendance summaries are calculated from saved attendance records.</p>'+
+      '<div class="sis-form-grid">'+[1,2,3].map(t=>'<label>Term '+t+' – Start<input id="sisTermStart'+t+'" type="date" value="'+sisEsc(ranges[t]?.start||'')+'"></label><label>Term '+t+' – End<input id="sisTermEnd'+t+'" type="date" value="'+sisEsc(ranges[t]?.end||'')+'"></label>').join('')+'</div>'+
+      '<div class="tools"><button onclick="sisSaveTermDates()">Save Term Dates</button></div><p class="muted">Academic Year '+sisEsc(db.year)+' · Three terms by default. SIS does not guess official school term dates.</p></section>';
+  }
+  window.sisSaveTermDates=function(){
+    if(!sisManager())return;
+    const ranges={};
+    for(const t of [1,2,3]){const start=$('sisTermStart'+t)?.value||'',end=$('sisTermEnd'+t)?.value||'';if(!start||!end||end<start)return alert('Enter valid start and end dates for all three terms.');ranges[t]={start,end};}
+    const ordered=[ranges[1],ranges[2],ranges[3]].sort((a,b)=>a.start.localeCompare(b.start));
+    if(ordered[0].end>=ordered[1].start||ordered[1].end>=ordered[2].start)return alert('Term date ranges must not overlap.');
+    year().termDates=ranges;save();render();alert('Academic term dates saved.');
+  };
+
   const sisPages = {
     sisDashboard: sisDashboardPage,
     studentInfo: sisStudentsPage,
@@ -606,6 +623,7 @@
     leaveReports: sisLeaveReportsPage,
     leaveSettings: sisLeaveSettingsPage,
     notifications: sisNotificationsPage,
+    academicSettings: sisAcademicSettingsPage,
     chat: () => window.SISChat ? window.SISChat.render() : '<section class="panel"><p>Staff Chat module is unavailable.</p></section>'
   };
 
