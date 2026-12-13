@@ -3,7 +3,7 @@
   'use strict';
   const state = {
     groups: [], selected: { groupType: 'school', className: null },
-    messages: [], searchMode: false, active: false, timer: null, busy: false, error: ''
+    messages: [], searchMode: false, active: false, timer: null, busy: false, error: '', health: null
   };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -19,6 +19,21 @@
   async function invoke(body) {
     if (typeof root.sisCloudInvoke !== 'function') throw new Error('Online service is not connected. Please sign in again.');
     return root.sisCloudInvoke(body);
+  }
+  function friendlyError(error) {
+    const message=String(error?.message||error||'Could not refresh chat.');
+    if(error?.status===404||/unknown action|chat-health|function not found/i.test(message))return 'The deployed Supabase school-api is older than this app or unavailable. Deploy the latest school-api Edge Function, then retry.';
+    if(/sis_chat_messages|sis_chat_reads|bucket not found|sis-chat-attachments|schema cache/i.test(message))return 'The Staff Chat database setup is incomplete. Apply supabase/migrations/003_sis_410_chat.sql in Supabase SQL Editor, then retry.';
+    if(/jwt|not authenticated|401/i.test(message))return 'Your online session has expired. Sign out and sign in again.';
+    if(/permission|403|active staff/i.test(message))return 'This account does not have active Staff Chat permission. Check the staff account role and assigned classes.';
+    if(/online service is not connected|cloud service is not configured/i.test(message))return 'The app is not connected to Supabase. Check the cloud configuration and sign in again.';
+    return message;
+  }
+  function healthHtml() {
+    if(!state.health)return '';
+    const checks=state.health.checks||{};
+    const rows=[['Active staff account','activeStaff'],['Messages table','messagesTable'],['Read receipts table','readReceiptsTable'],['Private attachment bucket','attachmentsBucket']];
+    return '<section class="sis-chat-health '+(state.health.ok?'ready':'failed')+'"><b>Staff Chat system check · '+(state.health.ok?'Ready':'Needs setup')+'</b><ul>'+rows.map(([label,key])=>'<li class="'+(checks[key]?'ok':'bad')+'">'+(checks[key]?'✓ ':'✕ ')+esc(label)+'</li>').join('')+'</ul>'+(state.health.ok?'':'<p>'+esc(state.health.hint||'Complete the missing Supabase setup and retry.')+'</p>')+'</section>';
   }
   function selectedGroup() {
     return state.groups.find(g => groupKey(g) === groupKey(state.selected)) || state.groups[0] || null;
@@ -61,7 +76,7 @@
     const managerControls = group && canManage(group)
       ? '<label class="sis-chat-privacy"><input id="sisChatAnnouncement" type="checkbox"> Send as announcement</label>' : '';
     const groupType = group?.groupType === 'school' ? 'Messages for all active school staff' : 'Messages for staff assigned to this class';
-    return '<div class="sis-chat-layout">' +
+    return healthHtml() + '<div class="sis-chat-layout">' +
       '<aside class="sis-chat-groups"><h3>Chat Groups</h3>' + groupListHtml() + '</aside>' +
       '<section class="sis-chat-conversation">' +
       '<div class="sis-chat-conversation-head"><h3>' + (group ? esc(groupTitle(group)) : 'Chat') + '</h3><small>' + groupType + '</small>' +
@@ -79,7 +94,7 @@
   }
   function render() {
     return '<section class="panel sis-chat-shell"><div class="sectionHead"><div><h2>Staff Chat</h2>' +
-      '<p>Class-wise groups and one whole-school group.</p></div><button class="secondary" onclick="SISChat.refresh()">Refresh Groups</button></div>' +
+      '<p>Class-wise groups and one whole-school group.</p></div><button class="secondary" onclick="SISChat.refresh()">Check connection / Retry</button></div>' +
       '<div id="sisChatRoot">' + layoutHtml() + '</div></section>';
   }
   function paint() {
@@ -113,15 +128,27 @@
   async function refresh(quiet = false) {
     if (state.busy) return;
     state.busy = true;
+    state.error = '';
     try {
-      await loadGroups();
-      await loadMessages();
-      state.error = '';
+      const health = await invoke({ action: 'chat-health' });
+      state.health = health;
+      if (!health.ok) {
+        state.groups = [];
+        state.messages = [];
+        state.error = health.hint || 'Staff Chat setup is incomplete.';
+      } else {
+        await loadGroups();
+        await loadMessages();
+        state.error = '';
+      }
     } catch (error) {
-      state.error = error.message || 'Could not refresh chat.';
+      state.health = null;
+      state.error = friendlyError(error);
       if (!quiet) alert(state.error);
+    } finally {
+      state.busy = false;
       paint();
-    } finally { state.busy = false; }
+    }
   }
   async function selectGroup(type, encodedClass) {
     state.selected = {
@@ -132,7 +159,7 @@
     state.searchMode = false;
     paint();
     try { await loadMessages(); }
-    catch (error) { state.error = error.message; paint(); }
+    catch (error) { state.error = friendlyError(error); paint(); }
   }
   function readFileAsBase64(file) {
     return new Promise((resolve, reject) => {
@@ -167,7 +194,7 @@
       await invoke(payload);
       await loadMessages();
     } catch (error) {
-      alert('Message could not be sent: ' + error.message);
+      alert('Message could not be sent: ' + friendlyError(error));
     } finally { state.busy = false; paint(); }
   }
   async function search() {
@@ -183,21 +210,21 @@
       state.messages = Array.isArray(result.messages) ? result.messages : [];
       state.searchMode = true;
       paint();
-    } catch (error) { alert('Message search failed: ' + error.message); }
+    } catch (error) { alert('Message search failed: ' + friendlyError(error)); }
   }
   async function openAttachment(id) {
     try {
       const result = await invoke({ action: 'chat-attachment-url', id });
       if (!result.url) throw new Error('Attachment link was not returned.');
       window.open(result.url, '_blank', 'noopener');
-    } catch (error) { alert('Could not open attachment: ' + error.message); }
+    } catch (error) { alert('Could not open attachment: ' + friendlyError(error)); }
   }
   async function deleteMessage(id) {
     if (!confirm('Delete this message and its attachment?')) return;
     try {
       await invoke({ action: 'chat-delete', id });
       await refresh(true);
-    } catch (error) { alert('Could not delete message: ' + error.message); }
+    } catch (error) { alert('Could not delete message: ' + friendlyError(error)); }
   }
   function mount() {
     if (state.active) return;
