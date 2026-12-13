@@ -625,7 +625,7 @@
     if(![1,2,3].includes(target))return alert('Enter a term from 1 to 3.');
     const reason=prompt('Reason for unlocking this term');if(reason===null||!reason.trim())return alert('A reason is required.');
     if(!confirm('Unlock Term '+target+' for all classes?'))return;
-    Object.keys(year().classes||{}).forEach(className=>{const g=group(className);g.active=Math.min(Number(g.active)||1,target);});
+    Object.keys(year().classes||{}).forEach(className=>{const g=group(className);g.active=target;});
     db.termLockHistory ||= [];
     db.termLockHistory.push({year:db.year,action:'UNLOCK',term:target,at:new Date().toISOString(),by:user?.name||'Principal/Admin',reason:reason.trim()});
     term=target;save();render();
