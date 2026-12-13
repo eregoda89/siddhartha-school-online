@@ -145,6 +145,15 @@ Deno.serve(async (req) => {
     const isPrincipal = profileRow.role === 'principal';
     const isManager = isAdmin || isPrincipal;
 
+    const notifyRecipients = async (recipientIds: string[], title: string, message: string, kind = 'info', relatedId: string | null = null) => {
+      const ids=[...new Set(recipientIds.filter((x:string)=>typeof x==='string'&&x.length>10))];
+      if(!ids.length)return;
+      const rows=ids.map(recipient_id=>({recipient_id,title:String(title).slice(0,160),body:String(message).slice(0,1000),kind:String(kind).slice(0,40),related_id:relatedId}));
+      const {error}=await service.from('sis_notifications').insert(rows);
+      if(error)console.error('Could not create SIS notifications:',error.message);
+    };
+
+
     const chatProfile = {
       role: profileRow.role,
       active: profileRow.active,
@@ -172,6 +181,28 @@ Deno.serve(async (req) => {
       attachment_mime: row.attachment_mime,
       created_at: row.created_at,
     });
+
+    
+    if (action === 'notifications-list') {
+      const {data,error}=await service.from('sis_notifications').select('id,title,body,kind,related_id,read_at,created_at')
+        .eq('recipient_id',authData.user.id).order('created_at',{ascending:false}).limit(100);
+      if(error)throw error;
+      return json({notifications:data||[]});
+    }
+    if (action === 'notifications-read') {
+      const id=String(body?.id||'');
+      if(!id)return json({error:'Notification ID is required.'},400);
+      const {error}=await service.from('sis_notifications').update({read_at:new Date().toISOString()})
+        .eq('id',id).eq('recipient_id',authData.user.id).is('read_at',null);
+      if(error)throw error;
+      return json({ok:true});
+    }
+    if (action === 'notifications-read-all') {
+      const {error}=await service.from('sis_notifications').update({read_at:new Date().toISOString()})
+        .eq('recipient_id',authData.user.id).is('read_at',null);
+      if(error)throw error;
+      return json({ok:true});
+    }
 
     if (action === 'chat-groups') {
       const groups: any[] = [];
@@ -330,7 +361,7 @@ Deno.serve(async (req) => {
       }
 
       let nextData: any;
-      if (isAdmin) {
+      if (isManager) {
         nextData = structuredClone(incoming);
         // Account credentials are never stored in the school JSON document.
         nextData.users = [];
@@ -365,6 +396,33 @@ Deno.serve(async (req) => {
       const { error: eventError } = await service.from('school_events').insert({ revision: newRevision, updated_by: authData.user.id });
       if (eventError) console.error('Could not write realtime event:', eventError.message);
       return json({ revision: newRevision });
+    }
+
+    
+    if (action === 'staff-profile-update') {
+      if(!isManager)return json({error:'Only Principal or Admin can edit staff information.'},403);
+      const username=String(body?.username||'').trim().toLowerCase();
+      if(!/^[a-z0-9._-]{1,48}$/.test(username))return json({error:'Invalid staff username.'},400);
+      const {data:target,error:targetError}=await service.from('school_profiles').select('user_id,role,username').eq('username',username).maybeSingle();
+      if(targetError)throw targetError;
+      if(!target)return json({error:'Staff account not found.'},404);
+      if(isPrincipal&&['admin','principal'].includes(target.role))return json({error:'A Principal can edit teaching staff profiles, not administrator or Principal accounts.'},403);
+      const email=String(body?.email||'').trim();
+      if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:'Enter a valid email address.'},400);
+      const subjects=Array.isArray(body?.subjects)?body.subjects.map((x:unknown)=>String(x).trim()).filter(Boolean):String(body?.subjects||'').split(/[;,|]+/).map((x:string)=>x.trim()).filter(Boolean);
+      const updates={
+        full_name:String(body?.fullName||username).trim().slice(0,160),
+        staff_id:String(body?.staffId||'').trim().slice(0,80),
+        designation:String(body?.designation||'').trim().slice(0,120),
+        phone:String(body?.phone||'').trim().slice(0,40),
+        contact_email:email.slice(0,180),
+        subjects,
+        address:String(body?.address||'').trim().slice(0,500),
+        updated_at:new Date().toISOString()
+      };
+      const {data:updated,error}=await service.from('school_profiles').update(updates).eq('user_id',target.user_id).select('*').single();
+      if(error)throw error;
+      return json({user:profileView(updated)});
     }
 
     if (action === 'create-user') {
@@ -579,9 +637,71 @@ Deno.serve(async (req) => {
       }).select('*').single();
       if (insertError?.code === '23505') return json({ error: 'Both monthly Short Leave occasions have already been requested or approved.' }, 409);
       if (insertError) throw insertError;
+      const { data: managers } = await service.from('school_profiles').select('user_id').eq('active',true).in('role',['admin','principal']);
+      await notifyRecipients((managers||[]).map((x:any)=>x.user_id),'New leave application',(profileRow.full_name||profileRow.username)+' submitted a '+leaveType.replace('_',' ')+' request for '+fromDate+'.','leave',inserted.id);
       const { data: state } = await service.from('school_state').select('revision').eq('id', 'main').maybeSingle();
       await service.from('school_events').insert({ revision: Number(state?.revision || 1), updated_by: authData.user.id });
       return json({ application: inserted });
+    }
+
+    
+    if (action === 'leave-admin-upsert') {
+      if(!isManager)return json({error:'Only Principal or Admin can manage leave records.'},403);
+      const id=String(body?.id||'');
+      let existing:any=null;
+      if(id){const {data,error}=await service.from('leave_applications').select('*').eq('id',id).maybeSingle();if(error)throw error;if(!data)return json({error:'Leave record not found.'},404);existing=data;}
+      const username=String(body?.username||existing?.username||'').trim().toLowerCase();
+      const {data:target,error:targetError}=await service.from('school_profiles').select('user_id,username,full_name').eq('username',username).maybeSingle();
+      if(targetError)throw targetError;
+      if(!target)return json({error:'Select a staff account.'},404);
+      const leaveType=String(body?.leaveType||existing?.leave_type||'full_day');
+      const category=String(body?.category||existing?.leave_category||'casual');
+      const fromDate=validISODate(body?.fromDate||existing?.from_date);
+      const toDate=validISODate(body?.toDate||existing?.to_date||fromDate);
+      const reason=String(body?.reason??existing?.reason??'').trim();
+      if(!['full_day','half_day','short_leave'].includes(leaveType))return json({error:'Invalid leave type.'},400);
+      if(!['casual','medical','duty','other'].includes(category))return json({error:'Invalid leave category.'},400);
+      if(!reason||reason.length>1000)return json({error:'Enter a reason (maximum 1000 characters).'},400);
+      if(toDate<fromDate)return json({error:'The ending date cannot be before the starting date.'},400);
+      let durationDays=0,durationHours=0,halfDaySession:string|null=null,startTime:string|null=null,endTime:string|null=null,shortLeaveMonth:string|null=null,shortLeaveSlot:number|null=null;
+      if(leaveType==='full_day'){
+        const {data:settings,error}=await service.from('school_leave_settings').select('day_count_mode').eq('id','main').maybeSingle();if(error)throw error;
+        const mode=settings?.day_count_mode;if(!['calendar_days','working_days'].includes(mode))return json({error:'Set Calendar Days or Working Days in Leave Settings first.'},400);
+        if(countCalendarDays(fromDate,toDate)>62)return json({error:'A single leave record cannot exceed 62 calendar days.'},400);
+        if(mode==='calendar_days')durationDays=countCalendarDays(fromDate,toDate);
+        else{const {data:holidays,error:holidayError}=await service.from('school_holidays').select('holiday_date').gte('holiday_date',fromDate).lte('holiday_date',toDate);if(holidayError)throw holidayError;durationDays=countWorkingDays(fromDate,toDate,new Set((holidays||[]).map((x:any)=>x.holiday_date)));}
+        if(durationDays<1)return json({error:'The selected date range contains no chargeable leave days.'},400);
+      }else if(leaveType==='half_day'){
+        if(fromDate!==toDate)return json({error:'Half Day must be for one date only.'},400);
+        halfDaySession=String(body?.halfDaySession||existing?.half_day_session||'morning');if(!['morning','afternoon'].includes(halfDaySession))return json({error:'Choose Morning or Afternoon.'},400);durationDays=0.5;
+      }else{
+        if(fromDate!==toDate)return json({error:'Short Leave must be for one date only.'},400);
+        startTime=String(body?.startTime||existing?.start_time||'');endTime=String(body?.endTime||existing?.end_time||'');
+        durationHours=(timeMinutes(endTime)-timeMinutes(startTime))/60;
+        if(durationHours<=0||durationHours>1)return json({error:'Short Leave must be greater than 0 and no more than 1 hour.'},400);
+        shortLeaveMonth=fromDate.slice(0,7)+'-01';
+        const {data:used,error:usedError}=await service.from('leave_applications').select('id,short_leave_slot').eq('user_id',target.user_id).eq('leave_type','short_leave').eq('short_leave_month',shortLeaveMonth).in('status',['pending','approved']);
+        if(usedError)throw usedError;
+        const usedSlots=new Set((used||[]).filter((x:any)=>x.id!==id).map((x:any)=>Number(x.short_leave_slot)));
+        shortLeaveSlot=existing?.short_leave_month===shortLeaveMonth&&existing?.short_leave_slot&&!usedSlots.has(Number(existing.short_leave_slot))?Number(existing.short_leave_slot):([1,2].find(slot=>!usedSlots.has(slot))||null);
+        if(!shortLeaveSlot)return json({error:'This staff member already has two pending/approved Short Leave occasions this month.'},409);
+      }
+      const status=String(body?.status||existing?.status||'pending');
+      if(!['pending','approved','rejected'].includes(status))return json({error:'Invalid leave status.'},400);
+      const payload:any={user_id:target.user_id,username:target.username,full_name:target.full_name||target.username,leave_type:leaveType,leave_category:category,from_date:fromDate,to_date:toDate,half_day_session:halfDaySession,start_time:startTime,end_time:endTime,duration_days:durationDays,duration_hours:durationHours,short_leave_month:shortLeaveMonth,short_leave_slot:shortLeaveSlot,reason,status,principal_comment:String(body?.comment||existing?.principal_comment||'').trim().slice(0,1000),reviewed_by:status==='pending'?null:authData.user.id,reviewed_at:status==='pending'?null:new Date().toISOString(),updated_at:new Date().toISOString()};
+      let result:any;
+      if(existing){const {data,error}=await service.from('leave_applications').update(payload).eq('id',id).select('*').single();if(error?.code==='23505')return json({error:'This Short Leave slot is already in use.'},409);if(error)throw error;result=data;}
+      else{const {data,error}=await service.from('leave_applications').insert(payload).select('*').single();if(error?.code==='23505')return json({error:'Both monthly Short Leave occasions are already used.'},409);if(error)throw error;result=data;}
+      await notifyRecipients([target.user_id],'Leave record '+(existing?'updated':'added'),'A leave record for '+fromDate+' to '+toDate+' was '+status+'.','leave',result.id);
+      return json({application:result});
+    }
+    if (action === 'leave-admin-delete') {
+      if(!isManager)return json({error:'Only Principal or Admin can delete leave records.'},403);
+      const id=String(body?.id||'');if(!id)return json({error:'Leave record ID is required.'},400);
+      const {data:row,error:readError}=await service.from('leave_applications').select('id,user_id').eq('id',id).maybeSingle();if(readError)throw readError;if(!row)return json({error:'Leave record not found.'},404);
+      const {error}=await service.from('leave_applications').delete().eq('id',id);if(error)throw error;
+      await notifyRecipients([row.user_id],'Leave record deleted','A leave record was removed by the Principal/Admin.','leave',id);
+      return json({ok:true});
     }
 
     if (action === 'leave-review') {
@@ -596,6 +716,7 @@ Deno.serve(async (req) => {
       }).eq('id', id).eq('status', 'pending').select('*').maybeSingle();
       if (error) throw error;
       if (!updated) return json({ error: 'This application has already been reviewed or does not exist.' }, 409);
+      await notifyRecipients([updated.user_id],'Leave request '+status,'Your leave request for '+updated.from_date+' to '+updated.to_date+' was '+status+'.'+(comment?' Principal comment: '+comment:''),'leave',updated.id);
       const { data: state } = await service.from('school_state').select('revision').eq('id', 'main').maybeSingle();
       await service.from('school_events').insert({ revision: Number(state?.revision || 1), updated_by: authData.user.id });
       return json({ application: updated });
