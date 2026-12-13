@@ -33,7 +33,7 @@
     if(!state.health)return '';
     const checks=state.health.checks||{};
     const rows=[['Active staff account','activeStaff'],['Messages table','messagesTable'],['Read receipts table','readReceiptsTable'],['Private attachment bucket','attachmentsBucket']];
-    return '<section class="sis-chat-health '+(state.health.ok?'ready':'failed')+'"><b>Staff Chat system check · '+(state.health.ok?'Ready':'Needs setup')+'</b><ul>'+rows.map(([label,key])=>'<li class="'+(checks[key]?'ok':'bad')+'">'+(checks[key]?'✓ ':'✕ ')+esc(label)+'</li>').join('')+'</ul>'+(state.health.ok?'':'<p>'+esc(state.health.hint||'Complete the missing Supabase setup and retry.')+'</p>')+'</section>';
+    return '<section class="sis-chat-health '+(state.health.ok?'ready':'failed')+'"><b>Staff Chat system check · '+(state.health.ok?'Ready':'Needs setup')+'</b><ul>'+rows.map(([label,key])=>{const detailKey=key==='readReceiptsTable'?'readReceiptsTable':key;const detail=state.health.details?.[detailKey];return '<li class="'+(checks[key]?'ok':'bad')+'">'+(checks[key]?'✓ ':'✕ ')+esc(label)+(detail&&!checks[key]?' <small>('+esc(detail)+')</small>':'')+'</li>';}).join('')+'</ul>'+(state.health.ok?'':'<p>'+esc(state.health.hint||'Complete the missing Supabase setup and retry.')+'</p>')+'</section>';
   }
   function selectedGroup() {
     return state.groups.find(g => groupKey(g) === groupKey(state.selected)) || state.groups[0] || null;

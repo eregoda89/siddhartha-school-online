@@ -491,6 +491,7 @@ Deno.serve(async (req) => {
       for (const [yearKey, oldYearValue] of Object.entries((current.data as any)?.years || {})) {
         const oldYear: any = oldYearValue;
         const newYear: any = (incoming.years as any)?.[yearKey];
+        if (!newYear) continue;
         const oldClasses = oldYear?.classes || {};
         const newClasses = newYear?.classes || {};
         for (const [className, oldClass] of Object.entries(oldClasses)) {

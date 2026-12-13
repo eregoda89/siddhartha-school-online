@@ -125,12 +125,14 @@
     const ids=['newuser','newpass','newfull','newstaff','role','newdesignation','newphone','newemail','newsubjects','newaddress'];
     const values={};ids.forEach(id=>{const el=$(id);if(el)values[id]=el.value;});
     const classes=[...document.querySelectorAll('#sisAccountForm .assign:checked')].map(el=>el.value);
-    return {values,classes};
+    const activeId=document.activeElement?.id||'';
+    return {values,classes,activeId};
   }
   function sisRestoreAccountDraft(draft){
     if(!draft||!$('sisAccountForm'))return;
     Object.entries(draft.values).forEach(([id,value])=>{const el=$(id);if(el)el.value=value;});
     document.querySelectorAll('#sisAccountForm .assign').forEach(el=>{el.checked=draft.classes.includes(el.value);});
+    if(draft.activeId){const active=$(draft.activeId);if(active)active.focus({preventScroll:true});}
   }
 
   function sisLoginScreen() {
