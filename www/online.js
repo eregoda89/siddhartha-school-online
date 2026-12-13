@@ -256,9 +256,12 @@
     const password = $('newpass').value;
     const role = $('role').value;
     const classesAssigned = [...document.querySelectorAll('.assign:checked')].map(x => x.value);
-    if (!username || password.length < 6) return alert('Username and password (6+ characters) required');
-    if (username === user.name) return alert('Use Settings to change your own password');
-    const existing = db.users.find(x => x.name.toLowerCase() === username.toLowerCase());
+    if (!/^[a-z0-9._-]{1,48}$/i.test(username)) return alert('Username must use English letters, numbers, dot, underscore or hyphen.');
+    if (password.length < 6) return alert('Password must contain at least 6 characters.');
+    if (username.toLowerCase() === String(user.name||'').toLowerCase()) return alert('Use Settings to change your own password');
+    if (role === 'class_teacher' && !classesAssigned.length) return alert('Assign at least one class to a Class Teacher.');
+    if (user.role === 'principal' && role === 'admin') return alert('Only an Administrator can create an Administrator account.');
+    const existing = db.users.find(x => String(x.name||'').toLowerCase() === username.toLowerCase());
     if (existing && !confirm('Update existing account?')) return;
     try {
       setCloudStatus('Saving account securely…', 'pending');
@@ -278,6 +281,8 @@
       });
       db.users = result.users || db.users;
       setCloudStatus('Account saved online.', 'success');
+      document.getElementById('sisAccountForm')?.reset();
+      document.querySelectorAll('#sisAccountForm .assign').forEach(x=>x.checked=false);
       render();
     } catch (e) {
       setCloudStatus(`Account save failed: ${e.message}`, 'error');

@@ -1,6 +1,6 @@
 {
   "name": "siddhartha-school-online-android",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "private": true,
   "description": "Siddhartha Central College Ukuwela Information System - Cross Platform Edition",
   "main": "desktop/main.cjs",

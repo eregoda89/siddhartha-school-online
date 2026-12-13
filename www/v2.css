@@ -85,3 +85,31 @@
   #sisDocumentPreviewModal .slide{break-after:page}
   #sisDocumentPreviewModal .slide:last-child{break-after:auto}
 }
+
+
+/* SIS 4.2.1 – Principal dashboard, account form and subject-mark tables */
+.principalOverview{display:grid;gap:14px}
+.principalKpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.principalResults .metricgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.principalResultVisuals{align-items:stretch}
+.principalResultVisuals>.panel{margin:0;min-width:0}
+.principalClassSummary .scroll{max-width:100%}
+.principalClassSummary table{min-width:900px}
+#sisAccountForm{display:block;position:relative;z-index:1}
+#sisAccountForm input,#sisAccountForm select{pointer-events:auto;cursor:text}
+#sisAccountForm input:focus,#sisAccountForm select:focus{outline:3px solid #b7d6f3;outline-offset:1px;border-color:#347eb8}
+#sisAccountForm button{cursor:pointer}
+.slideMarksTableWrap{width:100%;height:100%;overflow:auto;min-width:0}
+.slideMarksTable{width:100%;border-collapse:collapse;table-layout:fixed;font-size:clamp(7px,.75vw,10px);line-height:1.15}
+.slideMarksTable th,.slideMarksTable td{border:1px solid #d7e1ec;padding:3px 4px;text-align:center;overflow-wrap:anywhere}
+.slideMarksTable thead th{position:sticky;top:0;background:#173b70;color:#fff;z-index:1}
+.slideMarksTable tbody tr:nth-child(even){background:#f1f6fb}
+.slideMarksTable td:first-child,.slideMarksTable th:first-child{text-align:left;width:34%}
+.slideMarksTable tfoot th,.slideMarksTable tfoot td{background:#e8f0f8;font-weight:800}
+.sis-chat-health{padding:12px 14px;margin:10px 0;border:1px solid #cbd9e8;border-radius:10px;background:#f4f8fc}
+.sis-chat-health.ready{border-color:#b9dfcb;background:#effaf4}
+.sis-chat-health.failed{border-color:#e9c2c8;background:#fff4f5}
+.sis-chat-health ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:8px 0 0;padding-left:18px;font-size:12px}
+.sis-chat-health .ok{color:#16734b}.sis-chat-health .bad{color:#a52e43}
+@media(max-width:900px){.principalKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.principalResults .metricgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.principalKpis,.principalResults .metricgrid{grid-template-columns:1fr}.principalResultVisuals{grid-template-columns:1fr}.sis-chat-health ul{grid-template-columns:1fr}.slideMarksTable{font-size:8px}.slideMarksTable th,.slideMarksTable td{padding:3px 2px}}

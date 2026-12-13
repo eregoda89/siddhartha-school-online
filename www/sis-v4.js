@@ -109,8 +109,28 @@
       items.push(['leaveApprovals', 'Leave Approval'], ['leaveReports', 'Leave Reports'], ['leaveSettings', 'Leave Settings'], ['academicSettings','Academic Calendar'], ['backup','Backup Center']);
       if (!admin()) items.push(['users', 'Accounts'], ['teacherBulk', 'Bulk Staff Upload']);
     }
-    const html = items.map(([key, label]) => `<button class="${page === key ? '' : 'secondary'} sis-nav-button" onclick="go('${key}')">${label}</button>`).join('');
+    const html = items.map(([key, label]) => `<button data-sis-page="${key}" class="${page === key ? '' : 'secondary'} sis-nav-button" onclick="go('${key}')">${label}</button>`).join('');
     nav.insertAdjacentHTML('beforeend', html);
+  }
+
+  function sisUpdateNotificationBadge(){
+    const button=$('nav')?.querySelector('[data-sis-page="notifications"]');
+    if(!button)return;
+    const unread=sisNotifications.filter(x=>!x.read_at).length;
+    button.textContent='Notifications'+(unread?' ('+unread+')':'');
+  }
+
+  function sisCaptureAccountDraft(){
+    if(page!=='users'||!$('sisAccountForm'))return null;
+    const ids=['newuser','newpass','newfull','newstaff','role','newdesignation','newphone','newemail','newsubjects','newaddress'];
+    const values={};ids.forEach(id=>{const el=$(id);if(el)values[id]=el.value;});
+    const classes=[...document.querySelectorAll('#sisAccountForm .assign:checked')].map(el=>el.value);
+    return {values,classes};
+  }
+  function sisRestoreAccountDraft(draft){
+    if(!draft||!$('sisAccountForm'))return;
+    Object.entries(draft.values).forEach(([id,value])=>{const el=$(id);if(el)el.value=value;});
+    document.querySelectorAll('#sisAccountForm .assign').forEach(el=>{el.checked=draft.classes.includes(el.value);});
   }
 
   function sisLoginScreen() {
@@ -372,10 +392,10 @@
     const roleHtml = roleOptions.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
     const records = (db.users || []).filter(u => u.role !== 'admin');
     return `<section class="panel"><h2>Staff Account Management</h2><p>Create a Principal, Class Teacher, Teacher or Assistant account. Class Teacher accounts must have at least one assigned class.</p>
-      <div class="sis-form-grid">
-        <label>Username<input id="newuser" autocomplete="off" placeholder="e.g. teacher01"></label>
-        <label>Temporary Password<input id="newpass" type="password" autocomplete="new-password" placeholder="At least 6 characters"></label>
-        <label>Full Name<input id="newfull" placeholder="Staff full name"></label>
+      <form id="sisAccountForm" autocomplete="off" onsubmit="event.preventDefault();addUser()"><div class="sis-form-grid">
+        <label>Username<input id="newuser" type="text" autocomplete="off" placeholder="e.g. teacher01" pattern="[A-Za-z0-9._-]{1,48}" required></label>
+        <label>Temporary Password<input id="newpass" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required></label>
+        <label>Full Name<input id="newfull" type="text" placeholder="Staff full name" required></label>
         <label>Staff ID<input id="newstaff" placeholder="Staff ID"></label>
         <label>Role<select id="role">${roleHtml}</select></label>
         <label>Designation<input id="newdesignation" placeholder="e.g. Teacher"></label>
@@ -385,7 +405,7 @@
         <label class="sis-span-2">Address<input id="newaddress" placeholder="Staff address"></label>
       </div>
       <div class="sis-class-assign"><b>Assign classes (Class Teacher only)</b><div>${classes.map(c => `<label><input type="checkbox" class="assign" value="${sisEsc(c)}"> ${sisEsc(c)}</label>`).join('')}</div></div>
-      <div class="tools"><button onclick="addUser()">Create / Update Account</button><button class="secondary" onclick="go('teacherBulk')">Bulk Upload Accounts</button></div>
+      <div class="tools"><button type="submit">Create / Update Account</button><button type="button" class="secondary" onclick="go('teacherBulk')">Bulk Upload Accounts</button></div></form>
     </section>
     <section class="panel"><h3>Staff Directory</h3>${table(['Name','Username','Role','Classes','Staff ID','Phone','Email'], records.map(u => [sisEsc(u.fullName || u.name),sisEsc(u.name),sisEsc(sisRoleLabel(u.role)),sisEsc((u.classes || []).join(', ') || '—'),sisEsc(u.staffId || '—'),sisEsc(u.phone || '—'),sisEsc(u.email || '—')]))}</section>`;
   }
@@ -625,7 +645,7 @@
     if(![1,2,3].includes(target))return alert('Enter a term from 1 to 3.');
     const reason=prompt('Reason for unlocking this term');if(reason===null||!reason.trim())return alert('A reason is required.');
     if(!confirm('Unlock Term '+target+' for all classes?'))return;
-    Object.keys(year().classes||{}).forEach(className=>{const g=group(className);g.active=target;});
+    classes.forEach(className=>{const g=group(className);g.locks ||= {};delete g.locks[target];g.active=Math.max(Number(g.active)||1,target);});
     db.termLockHistory ||= [];
     db.termLockHistory.push({year:db.year,action:'UNLOCK',term:target,at:new Date().toISOString(),by:user?.name||'Principal/Admin',reason:reason.trim()});
     term=target;save();render();
@@ -665,6 +685,7 @@
 
   const sisBaseRender = render;
   render = function () {
+    const accountDraft=sisCaptureAccountDraft();
     sisBaseRender();
     if (!user) {
       sisLoginScreen();
@@ -673,11 +694,12 @@
     if(sisNotificationsUserId!==user.id){sisNotificationsUserId=user.id;sisNotifications=[];sisNotificationsLoaded=false;sisAutoBackupStarted=false;}
     sisAddNavigation();
     if(!sisAutoBackupStarted&&sisManager()&&window.SISBackup){sisAutoBackupStarted=true;window.SISBackup.autoBackup().catch(error=>console.warn(error));}
-    if(!sisNotificationsLoaded&&!sisNotificationsLoading)sisLoadNotifications().then(()=>{if(user)render();});
-    if(!sisNotificationTimer)sisNotificationTimer=window.setInterval(()=>{if(user)sisLoadNotifications().then(()=>{render();});},60000);
+    if(!sisNotificationsLoaded&&!sisNotificationsLoading)sisLoadNotifications().then(()=>{if(user)sisUpdateNotificationBadge();});
+    if(!sisNotificationTimer)sisNotificationTimer=window.setInterval(()=>{if(user)sisLoadNotifications().then(()=>{if(user)sisUpdateNotificationBadge();});},60000);
     if (page === 'backup') { $('main').innerHTML = sisTopBar() + (window.SISBackup ? window.SISBackup.render() : '<section class="panel"><p>Backup module unavailable.</p></section>'); document.body.dataset.page='backup'; if(window.SISBackup)window.SISBackup.mount(); return; }
     if (page === 'users') {
       $('main').innerHTML = sisTopBar() + sisUsersPage();
+      sisRestoreAccountDraft(accountDraft);
       return;
     }
     if (page === 'students' || page === 'studentInfo') {
