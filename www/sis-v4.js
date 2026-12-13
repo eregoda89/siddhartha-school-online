@@ -31,6 +31,7 @@
   let sisNotificationsLoaded=false;
   let sisNotificationsLoading=false;
   let sisNotificationTimer=null;
+  let sisAutoBackupStarted=false;
 
   async function sisInvoke(body) {
     if (typeof window.sisCloudInvoke !== 'function') throw new Error('Online service is not connected. Please sign in again.');
@@ -635,8 +636,10 @@
       return;
     }
     sisAddNavigation();
+    if(!sisAutoBackupStarted&&sisManager()&&window.SISBackup){sisAutoBackupStarted=true;window.SISBackup.autoBackup().catch(error=>console.warn(error));}
     if(!sisNotificationsLoaded&&!sisNotificationsLoading)sisLoadNotifications().then(()=>{if(user)render();});
     if(!sisNotificationTimer)sisNotificationTimer=window.setInterval(()=>{if(user)sisLoadNotifications().then(()=>{if(page==='notifications')render();});},60000);
+    if (page === 'backup') { $('main').innerHTML = sisTopBar() + (window.SISBackup ? window.SISBackup.render() : '<section class="panel"><p>Backup module unavailable.</p></section>'); document.body.dataset.page='backup'; if(window.SISBackup)window.SISBackup.mount(); return; }
     if (page === 'users') {
       $('main').innerHTML = sisTopBar() + sisUsersPage();
       return;
