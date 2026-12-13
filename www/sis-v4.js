@@ -28,6 +28,7 @@
   let sisLeaveLoading = false;
   let sisLeaveLoadError = '';
   let sisNotifications=[];
+  let sisNotificationsUserId=null;
   let sisNotificationsLoaded=false;
   let sisNotificationsLoading=false;
   let sisNotificationTimer=null;
@@ -224,7 +225,7 @@
   window.sisEditTeacherCustomFields=function(encodedUsername){
     if(!sisManager())return;const username=decodeURIComponent(encodedUsername),defs=sisCustomFieldDefs('teachers');
     db.staffCustomData ||= {};db.staffCustomData[username] ||= {};
-    for(const field of defs){const value=prompt(field.label,db.staffCustomData[username][field.key]??'');if(value===null)return;db.staffCustomData[username][field.key]=value;}
+    for(const field of defs){const value=prompt(field.label,db.staffCustomData[username][field.key]??'');if(value===null)return;if(field.required&&!String(value).trim())return alert('This field is required: '+field.label);db.staffCustomData[username][field.key]=value;}
     save();render();
   };
 
@@ -322,7 +323,9 @@
         if (existing.has(id) || seen.has(id) || duplicateOtherClass) { errors.push(`Row ${i+1}: Duplicate Admission No ${id}.`); continue; }
         seen.add(id);
         const get = field => ix(field) >= 0 ? clean(row[ix(field)]) : '';
-        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email'), customFields:Object.fromEntries(sisCustomFieldDefs('students').map(f=>[f.key,get(f.label)])) });
+        const customFields=Object.fromEntries(sisCustomFieldDefs('students').map(f=>[f.key,get(f.label)]));
+        for(const field of sisCustomFieldDefs('students'))if(field.required&&!String(customFields[field.key]??'').trim())errors.push('Row '+(i+1)+': '+field.label+' is required.');
+        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email'), customFields });
       }
       if (errors.length) throw new Error(errors.slice(0,12).join('\n'));
       if (!pending.length) throw new Error('No valid student rows found.');
@@ -521,12 +524,16 @@
   };
   window.sisAdminEditLeave=async function(id){
     if(!sisManager())return;const row=sisLeaveApplications.find(x=>x.id===id);if(!row)return;
+    const leaveType=prompt('Leave type: full_day, half_day, short_leave',row.leave_type);if(leaveType===null)return;
     const fromDate=prompt('From date (YYYY-MM-DD)',row.from_date);if(fromDate===null)return;
-    const toDate=prompt('To date (YYYY-MM-DD)',row.to_date);if(toDate===null)return;
+    const toDate=(leaveType==='half_day'||leaveType==='short_leave')?fromDate:prompt('To date (YYYY-MM-DD)',row.to_date);if(toDate===null)return;
     const category=prompt('Category: casual, medical, duty, other',row.leave_category);if(category===null)return;
     const reason=prompt('Reason',row.reason);if(reason===null)return;
     const status=prompt('Status: pending, approved, rejected',row.status);if(status===null)return;
-    try{await sisInvoke({action:'leave-admin-upsert',id,fromDate,toDate,category,reason,status});await sisLoadLeaveData();render();alert('Leave record updated.');}
+    const halfDaySession=leaveType==='half_day'?prompt('Session: morning or afternoon',row.half_day_session||'morning')||'':'';
+    const startTime=leaveType==='short_leave'?prompt('Start time (HH:MM)',String(row.start_time||'08:00').slice(0,5))||'':'';
+    const endTime=leaveType==='short_leave'?prompt('End time (HH:MM)',String(row.end_time||'09:00').slice(0,5))||'':'';
+    try{await sisInvoke({action:'leave-admin-upsert',id,leaveType,fromDate,toDate,category,reason,status,halfDaySession,startTime,endTime});await sisLoadLeaveData();render();alert('Leave record updated.');}
     catch(error){alert('Could not update leave record: '+error.message);}
   };
   window.sisAdminDeleteLeave=async function(id){
@@ -647,6 +654,7 @@
       sisLoginScreen();
       return;
     }
+    if(sisNotificationsUserId!==user.id){sisNotificationsUserId=user.id;sisNotifications=[];sisNotificationsLoaded=false;sisAutoBackupStarted=false;}
     sisAddNavigation();
     if(!sisAutoBackupStarted&&sisManager()&&window.SISBackup){sisAutoBackupStarted=true;window.SISBackup.autoBackup().catch(error=>console.warn(error));}
     if(!sisNotificationsLoaded&&!sisNotificationsLoading)sisLoadNotifications().then(()=>{if(user)render();});

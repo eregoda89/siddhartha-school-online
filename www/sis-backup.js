@@ -16,7 +16,7 @@
       (state.error?'<div class="notice bad">'+esc(state.error)+'</div>':'')+
       (state.loading?'<p class="muted">Loading backup history…</p>':'')+
       (state.items.length?'<div class="scroll"><table><thead><tr><th>Created</th><th>Size</th><th>Format</th><th>Actions</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="muted">No cloud backups have been created yet.</p>')+
-      '<p class="muted">Backup contents: academic years, students, marks, attendance, school settings, staff directory snapshot, leave applications, holidays and staff chat records. User accounts and passwords are preserved separately and are not overwritten during restore. Restoring updates the school data and adds/updates saved leave and chat records; it does not delete accounts.</p></section>';
+      '<p class="muted">Backup contents: academic years, students, marks, attendance, school settings, staff directory snapshot (reference only), leave applications, holidays and staff chat records. Staff profiles and user accounts are preserved separately and are not overwritten during restore. Chat attachment files are stored separately and are not included in this JSON snapshot. Restoring updates the school data and adds/updates saved leave and chat records; it does not delete accounts.</p></section>';
   }
   async function load(){
     if(state.loading)return;
