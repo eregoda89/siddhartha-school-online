@@ -299,10 +299,33 @@
     } catch (error) { alert(`Student upload failed: ${error.message}`); }
   };
 
+
+  window.sisEditTeacherProfile=async function(encodedUsername){
+    if(!sisManager())return;
+    const username=decodeURIComponent(encodedUsername),record=(db.users||[]).find(x=>x.name===username);
+    if(!record)return alert('Staff account not found.');
+    const fullName=prompt('Full name',record.fullName||record.name);if(fullName===null)return;
+    const staffId=prompt('Staff ID',record.staffId||'');if(staffId===null)return;
+    const designation=prompt('Designation',record.designation||'');if(designation===null)return;
+    const phone=prompt('Phone',record.phone||'');if(phone===null)return;
+    const email=prompt('Email',record.email||'');if(email===null)return;
+    const subjects=prompt('Subjects (comma separated)',(record.subjects||[]).join(', '));if(subjects===null)return;
+    const address=prompt('Address',record.address||'');if(address===null)return;
+    try{
+      const result=await sisInvoke({action:'staff-profile-update',username,fullName,staffId,designation,phone,email,subjects,address});
+      Object.assign(record,result.user||{fullName,staffId,designation,phone,email,subjects:subjects.split(',').map(x=>x.trim()).filter(Boolean),address});
+      render();alert('Staff information updated.');
+    }catch(error){alert('Could not update staff information: '+error.message);}
+  };
+
   function sisTeacherInfoPage() {
-    const records = (db.users || []).filter(u => ['principal','teacher','class_teacher','assistant'].includes(u.role));
-    return `<section class="panel"><div class="sectionHead"><div><h2>Teacher Information</h2><p>${records.length} staff accounts available to your role</p></div><button class="secondary" onclick="window.print()">Print / Save PDF</button></div>
-      ${table(['Staff ID','Name','Role','Designation','Subjects','Assigned Classes','Phone','Email','Address'], records.map(u => [sisEsc(u.staffId || '—'),sisEsc(u.fullName || u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.designation || '—'),sisEsc((u.subjects || []).join(', ') || '—'),sisEsc((u.classes || []).join(', ') || 'All / View only'),sisEsc(u.phone || '—'),sisEsc(u.email || '—'),sisEsc(u.address || '—')]))}</section>`;
+    const records=(db.users||[]).filter(u=>['principal','teacher','class_teacher','assistant'].includes(u.role));
+    const headers=['Staff ID','Name','Role','Designation','Subjects','Assigned Classes','Phone','Email','Address',...sisCustomFieldDefs('teachers').map(f=>f.label),...(sisManager()?['Actions']:[])];
+    const rows=records.map(u=>{
+      const actions=sisManager()?'<button class="secondary" onclick="sisEditTeacherProfile(\''+encodeURIComponent(u.name)+'\')">Edit Profile</button> <button class="secondary" onclick="sisEditTeacherCustomFields(\''+encodeURIComponent(u.name)+'\')">Edit Extra Fields</button>':'—';
+      return [sisEsc(u.staffId||'—'),sisEsc(u.fullName||u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.designation||'—'),sisEsc((u.subjects||[]).join(', ')||'—'),sisEsc((u.classes||[]).join(', ')||'All / View only'),sisEsc(u.phone||'—'),sisEsc(u.email||'—'),sisEsc(u.address||'—'),...sisCustomFieldDefs('teachers').map(f=>sisEsc(db.staffCustomData?.[u.name]?.[f.key]??'—')),...(sisManager()?[actions]:[])];
+    });
+    return '<section class="panel"><div class="sectionHead"><div><h2>Teacher Information</h2><p>'+records.length+' staff accounts · profile and custom information</p></div><button class="secondary" onclick="SISExport.printCurrent()">Print / Save PDF</button></div>'+table(headers,rows)+'</section>'+sisCustomFieldEditor('teachers');
   }
 
   function sisUsersPage() {
