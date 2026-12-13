@@ -27,6 +27,10 @@
   let sisLeaveLoaded = false;
   let sisLeaveLoading = false;
   let sisLeaveLoadError = '';
+  let sisNotifications=[];
+  let sisNotificationsLoaded=false;
+  let sisNotificationsLoading=false;
+  let sisNotificationTimer=null;
 
   async function sisInvoke(body) {
     if (typeof window.sisCloudInvoke !== 'function') throw new Error('Online service is not connected. Please sign in again.');
@@ -62,11 +66,36 @@
     return `<div id="cloudStatus" class="cloudStatus"></div><section class="panel sis-topbar"><div><b>${sisEsc(user.fullName || user.name)}</b><span class="sis-role">${sisEsc(sisRoleLabel(user.role))}</span></div><div class="sis-top-controls"><span>Academic Year: ${sisEsc(db.year)}</span><select aria-label="Select class" onchange="cls=this.value;render()">${classes.map(c => `<option value="${sisEsc(c)}" ${c === cls ? 'selected' : ''}>${sisEsc(c)}</option>`).join('')}</select><select aria-label="Select term" onchange="term=Number(this.value);render()">${[1,2,3].map(t => `<option value="${t}" ${t === term ? 'selected' : ''}>Term ${t}</option>`).join('')}</select></div></section>`;
   }
 
+
+  async function sisLoadNotifications() {
+    if(!user||sisNotificationsLoading)return;
+    sisNotificationsLoading=true;
+    try{const result=await sisInvoke({action:'notifications-list'});sisNotifications=result.notifications||[];sisNotificationsLoaded=true;}
+    catch(error){sisNotificationsLoaded=true;console.error('SIS notifications could not load:',error);}
+    finally{sisNotificationsLoading=false;}
+  }
+  window.sisRefreshNotifications=async function(){sisNotificationsLoaded=false;await sisLoadNotifications();render();};
+  window.sisMarkNotificationRead=async function(id){
+    try{await sisInvoke({action:'notifications-read',id});await sisLoadNotifications();render();}
+    catch(error){alert('Could not update notification: '+error.message);}
+  };
+  window.sisMarkAllNotificationsRead=async function(){
+    try{await sisInvoke({action:'notifications-read-all'});await sisLoadNotifications();render();}
+    catch(error){alert('Could not update notifications: '+error.message);}
+  };
+  function sisNotificationsPage(){
+    const unread=sisNotifications.filter(x=>!x.read_at).length;
+    const rows=sisNotifications.map(n=>[sisDateLabel(String(n.created_at||'').slice(0,10)),sisEsc(n.title),sisEsc(n.body),n.read_at?'Read':'Unread',n.read_at?'—':'<button class="secondary" onclick="sisMarkNotificationRead(\\''+n.id+'\\')">Mark read</button>']);
+    return '<section class="panel"><div class="sectionHead"><div><h2>Notifications</h2><p>'+unread+' unread · leave requests and decisions</p></div><div class="tools"><button class="secondary" onclick="sisRefreshNotifications()">Refresh</button><button onclick="sisMarkAllNotificationsRead()">Mark all read</button></div></div>'+(rows.length?table(['Date','Notification','Details','Status','Action'],rows):'<p class="muted">No notifications yet.</p>')+'</section>';
+  }
+
   function sisAddNavigation() {
     const nav = $('nav');
     if (!nav || !user) return;
+    const unreadNotifications=sisNotifications.filter(x=>!x.read_at).length;
     const items = [
       ['sisDashboard', 'SIS Home'],
+      ['notifications', 'Notifications'+(unreadNotifications?' ('+unreadNotifications+')':'')],
       ['studentInfo', 'Student Information'],
       ['teacherInfo', 'Teacher Information'],
       ['chat', 'Staff Chat'],
@@ -75,7 +104,7 @@
       items.push(['leaveApply', 'Leave Application'], ['myLeave', 'My Leave History']);
     }
     if (sisManager()) {
-      items.push(['leaveApprovals', 'Leave Approval'], ['leaveReports', 'Leave Reports'], ['leaveSettings', 'Leave Settings']);
+      items.push(['leaveApprovals', 'Leave Approval'], ['leaveReports', 'Leave Reports'], ['leaveSettings', 'Leave Settings'], ['academicSettings','Academic Calendar'], ['backup','Backup Center']);
       if (!admin()) items.push(['users', 'Accounts'], ['teacherBulk', 'Bulk Staff Upload']);
     }
     const html = items.map(([key, label]) => `<button class="${page === key ? '' : 'secondary'} sis-nav-button" onclick="go('${key}')">${label}</button>`).join('');
@@ -541,6 +570,7 @@
     leaveApprovals: sisLeaveApprovalPage,
     leaveReports: sisLeaveReportsPage,
     leaveSettings: sisLeaveSettingsPage,
+    notifications: sisNotificationsPage,
     chat: () => window.SISChat ? window.SISChat.render() : '<section class="panel"><p>Staff Chat module is unavailable.</p></section>'
   };
 
@@ -552,6 +582,8 @@
       return;
     }
     sisAddNavigation();
+    if(!sisNotificationsLoaded&&!sisNotificationsLoading)sisLoadNotifications().then(()=>{if(user)render();});
+    if(!sisNotificationTimer)sisNotificationTimer=window.setInterval(()=>{if(user)sisLoadNotifications().then(()=>{if(page==='notifications')render();});},60000);
     if (page === 'users') {
       $('main').innerHTML = sisTopBar() + sisUsersPage();
       return;
