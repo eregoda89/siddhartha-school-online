@@ -611,10 +611,25 @@
   function sisAcademicSettingsPage(){
     if(!sisManager())return '';
     const ranges=year().termDates||{};
-    return '<section class="panel"><h2>Academic Year & Term Calendar</h2><p>Set the academic year and official date range for each term. Monthly and term attendance summaries are calculated from saved attendance records.</p><div class="sis-form-grid"><label>Academic Year<input id="sisAcademicYear" type="number" min="2026" max="2100" value="'+sisEsc(db.year)+'"></label><div class="tools"><button onclick="sisOpenAcademicYear()">Open Academic Year</button><button class="secondary" onclick="nextTerm()">Close Current Term & Lock</button></div></div>'+
+    const history=(db.termLockHistory||[]).filter(x=>Number(x.year)===Number(db.year)).slice().reverse().map(x=>[sisEsc(x.action),sisEsc('Term '+x.term),sisEsc(new Date(x.at).toLocaleString()),sisEsc(x.by),sisEsc(x.reason||'—')]);
+    return '<section class="panel"><h2>Academic Year & Term Calendar</h2><p>Set the academic year and official date range for each term. Monthly and term attendance summaries are calculated from saved attendance records.</p>'+
+      '<div class="sis-form-grid"><label>Academic Year<input id="sisAcademicYear" type="number" min="2026" max="2100" value="'+sisEsc(db.year)+'"></label><div class="tools"><button onclick="sisOpenAcademicYear()">Open Academic Year</button><button class="secondary" onclick="nextTerm()">Close Current Term & Lock</button><button class="secondary" onclick="sisUnlockTerm()">Unlock Term</button></div></div>'+
       '<div class="sis-form-grid">'+[1,2,3].map(t=>'<label>Term '+t+' – Start<input id="sisTermStart'+t+'" type="date" value="'+sisEsc(ranges[t]?.start||'')+'"></label><label>Term '+t+' – End<input id="sisTermEnd'+t+'" type="date" value="'+sisEsc(ranges[t]?.end||'')+'"></label>').join('')+'</div>'+
-      '<div class="tools"><button onclick="sisSaveTermDates()">Save Term Dates</button></div><p class="muted">Academic Year '+sisEsc(db.year)+' · Three terms by default. SIS does not guess official school term dates.</p></section>';
+      '<div class="tools"><button onclick="sisSaveTermDates()">Save Term Dates</button></div><p class="muted">Academic Year '+sisEsc(db.year)+' · Three terms by default. SIS does not guess official school term dates.</p></section>'+
+      '<section class="panel"><h3>Term Lock / Unlock History</h3>'+(history.length?table(['Action','Term','Date','By','Reason'],history):'<p class="muted">No term lock history for this academic year.</p>')+'</section>';
   }
+
+  window.sisUnlockTerm=function(){
+    if(!sisManager())return;
+    const target=Number(prompt('Which term should be unlocked? (1–3)',String(Math.max(1,Number(term)-1))));
+    if(![1,2,3].includes(target))return alert('Enter a term from 1 to 3.');
+    const reason=prompt('Reason for unlocking this term');if(reason===null||!reason.trim())return alert('A reason is required.');
+    if(!confirm('Unlock Term '+target+' for all classes?'))return;
+    Object.keys(year().classes||{}).forEach(className=>{const g=group(className);g.active=Math.min(Number(g.active)||1,target);});
+    db.termLockHistory ||= [];
+    db.termLockHistory.push({year:db.year,action:'UNLOCK',term:target,at:new Date().toISOString(),by:user?.name||'Principal/Admin',reason:reason.trim()});
+    term=target;save();render();
+  };
 
   window.sisOpenAcademicYear=function(){
     if(!sisManager())return;
