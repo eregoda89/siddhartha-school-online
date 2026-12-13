@@ -3,7 +3,7 @@ name: Build SIS iOS Simulator App
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'fix/sis-4.1.0-chat-export']
     paths:
       - 'www/**'
       - 'src/**'
