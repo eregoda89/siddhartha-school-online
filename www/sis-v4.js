@@ -481,30 +481,20 @@
   }
 
   function sisLeaveRowsTable(rows, showReview) {
-    return table(['Teacher','Type','Category','Date(s)','Duration','Reason','Status',...(showReview ? ['Action'] : ['Principal Comment'])], rows.map(x => {
-      const type = {full_day:'Full Day',half_day:'Half Day',short_leave:'Short Leave'}[x.leave_type] || x.leave_type;
-      const cat = {casual:'Casual',medical:'Medical',duty:'Duty',other:'Other'}[x.leave_category] || x.leave_category;
-      const duration = x.leave_type === 'short_leave' ? `${Number(x.duration_hours).toFixed(2)} h (${String(x.start_time||'').slice(0,5)}–${String(x.end_time||'').slice(0,5)})` : `${Number(x.duration_days).toFixed(2)} day(s)`;
-      const action = showReview && x.status === 'pending' ? `<button onclick="sisReviewLeave('${x.id}','approved')">Approve</button> <button class="danger" onclick="sisReviewLeave('${x.id}','rejected')">Reject</button>` : sisEsc(x.principal_comment || '—');
-      return [sisEsc(x.full_name || x.username),sisEsc(type),sisEsc(cat),`${sisDateLabel(x.from_date)}${x.to_date !== x.from_date ? ` – ${sisDateLabel(x.to_date)}` : ''}`,sisEsc(duration),sisEsc(x.reason),`<span class="sis-status ${sisEsc(x.status)}">${sisEsc(x.status)}</span>`,action];
-    }));
+    const headers=['Teacher','Type','Category','Date(s)','Duration','Reason','Status',...(sisManager()?['Action']:['Principal Comment'])];
+    const data=rows.map(x=>{
+      const type={full_day:'Full Day',half_day:'Half Day',short_leave:'Short Leave'}[x.leave_type]||x.leave_type;
+      const cat={casual:'Casual',medical:'Medical',duty:'Duty',other:'Other'}[x.leave_category]||x.leave_category;
+      const duration=x.leave_type==='short_leave'?Number(x.duration_hours).toFixed(2)+' h ('+String(x.start_time||'').slice(0,5)+'–'+String(x.end_time||'').slice(0,5)+')':Number(x.duration_days).toFixed(2)+' day(s)';
+      let action=sisEsc(x.principal_comment||'—');
+      if(sisManager()){
+        action=(x.status==='pending'?'<button onclick="sisReviewLeave(\''+x.id+'\',\'approved\')">Approve</button> <button class="danger" onclick="sisReviewLeave(\''+x.id+'\',\'rejected\')">Reject</button> ':'')+
+          '<button class="secondary" onclick="sisAdminEditLeave(\''+x.id+'\')">Edit</button> <button class="danger" onclick="sisAdminDeleteLeave(\''+x.id+'\')">Delete</button>';
+      }
+      return [sisEsc(x.full_name||x.username),sisEsc(type),sisEsc(cat),sisDateLabel(x.from_date)+(x.to_date!==x.from_date?' – '+sisDateLabel(x.to_date):''),sisEsc(duration),sisEsc(x.reason),'<span class="sis-status '+sisEsc(x.status)+'">'+sisEsc(x.status)+'</span>',action];
+    });
+    return table(headers,data);
   }
-  window.sisReviewLeave = async function (id, status) {
-    if (!sisManager()) return alert('Only Principal or Admin can review leave.');
-    const comment = prompt(status === 'approved' ? 'Approval comment (optional)' : 'Reason for rejection (optional)', '') ?? '';
-    try { await sisInvoke({ action:'leave-review', id, status, comment }); await sisLoadLeaveData(); render(); }
-    catch (error) { alert(`Could not update leave application: ${error.message}`); }
-  };
-
-  function sisLeaveApprovalPage() {
-    if (!sisManager()) return '';
-    const pending = sisLeaveApplications.filter(x => x.status === 'pending');
-    const reviewed = sisLeaveApplications.filter(x => x.status !== 'pending');
-    return `<section class="panel"><div class="sectionHead"><div><h2>Principal – Leave Approval</h2><p>Review and approve or reject staff leave applications.</p></div><button class="secondary" onclick="sisLoadLeaveData().then(render)">Refresh</button></div><div class="sis-stats">${sisStat('Pending',pending.length,'Awaiting decision','⏳')}${sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved requests','✓')}${sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected requests','×')}</div></section>
-      <section class="panel"><h3>Pending Applications</h3>${pending.length ? sisLeaveRowsTable(pending,true) : '<p class="muted">No pending leave applications.</p>'}</section>
-      <section class="panel"><h3>Reviewed Applications</h3>${reviewed.length ? sisLeaveRowsTable(reviewed,false) : '<p class="muted">No reviewed applications yet.</p>'}</section>`;
-  }
-
   function sisMyLeavePage() {
     const mine = sisLeaveApplications.filter(x => x.user_id === user.id);
     return `<section class="panel"><div class="sectionHead"><div><h2>My Leave History</h2><p>${sisEsc(user.fullName || user.name)}</p></div><button class="secondary" onclick="go('leaveApply')">New Application</button></div>${mine.length ? sisLeaveRowsTable(mine,false) : '<p class="muted">You have not submitted any leave applications yet.</p>'}</section>`;
@@ -523,7 +513,7 @@
       byStaff.set(key,item);
     }
     const rows = [...byStaff.values()].sort((a,b)=>a.name.localeCompare(b.name));
-    return `<section class="panel"><div class="sectionHead"><div><h2>Staff Leave Reports</h2><p>Approved leave records · ${sisLeaveApplications.length} total applications</p></div><div class="tools"><button class="secondary" onclick="sisExportLeaveReport()">Download CSV</button><button onclick="window.print()">Print / Save PDF</button></div></div>
+    return `<section class="panel"><div class="sectionHead"><div><h2>Staff Leave Reports</h2><p>Approved leave records · ${sisLeaveApplications.length} total applications</p></div><div class="tools"><button class="secondary" onclick="sisExportLeaveReport()">Download CSV</button><button onclick="SISExport.printCurrent()">Print / Save PDF</button></div></div>
       <div class="sis-stats">${sisStat('Applications',sisLeaveApplications.length,'All statuses','🗂️')}${sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved','✓')}${sisStat('Pending',sisLeaveApplications.filter(x=>x.status==='pending').length,'Pending','⏳')}${sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected','×')}</div>
       ${table(['Teacher','Full Day Requests','Half Days','Short Leave Occasions','Short Leave Hours','Approved Leave Days'],rows.map(x=>[sisEsc(x.name),x.full,x.half,x.short,x.hours.toFixed(2),x.days.toFixed(2)]))}
       <h3>All Applications</h3>${sisLeaveRowsTable(sisLeaveApplications,false)}</section>`;
