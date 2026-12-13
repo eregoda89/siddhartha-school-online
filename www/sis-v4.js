@@ -136,6 +136,68 @@
     download('SIS_Student_Bulk_Upload_Template.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   }
 
+
+  function sisCustomFieldDefs(kind) {
+    db.customFields ||= {};
+    db.customFields[kind] ||= [];
+    return db.customFields[kind];
+  }
+  function sisCustomFieldEditor(kind) {
+    if (!sisManager()) return '';
+    const defs=sisCustomFieldDefs(kind);
+    const rows=defs.map((field,index)=>[sisEsc(field.label),sisEsc(field.type),field.required?'Required':'Optional',
+      '<button class="secondary" onclick="sisEditCustomField(\\''+kind+'\\','+index+')">Edit</button> <button class="danger" onclick="sisDeleteCustomField(\\''+kind+'\\','+index+')">Remove</button>']);
+    return '<section class="panel sis-custom-fields"><h3>Additional '+(kind==='students'?'Student':'Teacher')+' Fields</h3><p>Add optional or required information fields without changing the existing database structure.</p>'+
+      '<div class="sis-form-grid"><label>Field name<input id="sisFieldLabel_'+kind+'" maxlength="60" placeholder="e.g. Blood Group"></label>'+
+      '<label>Field type<select id="sisFieldType_'+kind+'"><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Dropdown</option><option value="checkbox">Checkbox</option></select></label>'+
+      '<label>Dropdown options<input id="sisFieldOptions_'+kind+'" placeholder="A+, A-, B+, O+"></label>'+
+      '<label>Requirement<select id="sisFieldRequired_'+kind+'"><option value="false">Optional</option><option value="true">Required</option></select></label></div>'+
+      '<div class="tools"><button onclick="sisAddCustomField(\\''+kind+'\\')">Add Field</button></div>'+
+      (rows.length?table(['Field','Type','Requirement','Action'],rows):'<p class="muted">No additional fields have been created.</p>')+'</section>';
+  }
+  function sisCustomFieldInputs(kind,values) {
+    const defs=sisCustomFieldDefs(kind),data=values||{};
+    return defs.map((field,index)=>{
+      const id='sisCustomField_'+kind+'_'+index,value=data[field.key]??'',required=field.required?' required':'';
+      if(field.type==='select')return '<label>'+sisEsc(field.label)+'<select id="'+id+'"'+required+'><option value="">Select</option>'+(field.options||[]).map(option=>'<option value="'+sisEsc(option)+'" '+(String(value)===String(option)?'selected':'')+'>'+sisEsc(option)+'</option>').join('')+'</select></label>';
+      if(field.type==='checkbox')return '<label class="sis-custom-check"><input id="'+id+'" type="checkbox" '+(value?'checked':'')+'> '+sisEsc(field.label)+'</label>';
+      return '<label>'+sisEsc(field.label)+'<input id="'+id+'" type="'+(field.type==='number'?'number':field.type==='date'?'date':'text')+'" value="'+sisEsc(value)+'"'+required+'></label>';
+    }).join('');
+  }
+  function sisReadCustomFieldInputs(kind) {
+    const result={};
+    sisCustomFieldDefs(kind).forEach((field,index)=>{const el=$('sisCustomField_'+kind+'_'+index);if(el)result[field.key]=field.type==='checkbox'?!!el.checked:String(el.value||'').trim();});
+    return result;
+  }
+  window.sisAddCustomField=function(kind){
+    if(!sisManager()||!['students','teachers'].includes(kind))return;
+    const label=$('sisFieldLabel_'+kind)?.value.trim()||'',type=$('sisFieldType_'+kind)?.value||'text';
+    const options=String($('sisFieldOptions_'+kind)?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    if(!label)return alert('Enter a field name.');
+    if(type==='select'&&!options.length)return alert('Enter at least one dropdown option.');
+    const defs=sisCustomFieldDefs(kind);
+    if(defs.some(x=>x.label.toLowerCase()===label.toLowerCase()))return alert('A field with this name already exists.');
+    defs.push({key:'field_'+Date.now()+'_'+defs.length,label,type,options,required:$('sisFieldRequired_'+kind)?.value==='true'});
+    save();render();
+  };
+  window.sisEditCustomField=function(kind,index){
+    if(!sisManager())return;const field=sisCustomFieldDefs(kind)[Number(index)];if(!field)return;
+    const label=prompt('Field name',field.label);if(label===null||!label.trim())return;field.label=label.trim();
+    if(field.type==='select'){const raw=prompt('Dropdown options separated by commas',(field.options||[]).join(', '));if(raw===null)return;field.options=raw.split(',').map(x=>x.trim()).filter(Boolean);if(!field.options.length)return alert('At least one option is required.');}
+    save();render();
+  };
+  window.sisDeleteCustomField=function(kind,index){
+    if(!sisManager())return;const defs=sisCustomFieldDefs(kind),field=defs[Number(index)];
+    if(!field||!confirm('Remove the field definition "'+field.label+'"? Existing saved values will remain in records.'))return;
+    defs.splice(Number(index),1);save();render();
+  };
+  window.sisEditTeacherCustomFields=function(encodedUsername){
+    if(!sisManager())return;const username=decodeURIComponent(encodedUsername),defs=sisCustomFieldDefs('teachers');
+    db.staffCustomData ||= {};db.staffCustomData[username] ||= {};
+    for(const field of defs){const value=prompt(field.label,db.staffCustomData[username][field.key]??'');if(value===null)return;db.staffCustomData[username][field.key]=value;}
+    save();render();
+  };
+
   function sisStudentsPage() {
     const g = group();
     const canEdit = sisCanEditClass();
