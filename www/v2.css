@@ -77,7 +77,7 @@
 #sisDocumentPreviewModal #docRoot .scroll,#sisDocumentPreviewModal #docRoot .matrixWrap{overflow:visible!important}
 #sisDocumentPreviewModal #printDeck{display:block!important}
 @media print{
-  body:has(#sisDocumentPreviewModal)>*:not(#sisDocumentPreviewModal){display:none!important}
+  body.sis-printing-modal>*:not(#sisDocumentPreviewModal){display:none!important}
   #sisDocumentPreviewModal{position:static!important;inset:auto!important;overflow:visible!important;padding:0!important;background:#fff!important}
   #sisDocumentPreviewModal .previewToolbar{display:none!important}
   #sisDocumentPreviewModal .sis-document-header{margin:0 0 5mm;padding:0 0 3mm}

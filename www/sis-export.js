@@ -55,7 +55,7 @@
       modal.className='docPreview'+(deck?' deckPrinting':'');
       modal.innerHTML='<div class="previewToolbar"><button onclick="SISExport.printModal()">Print / Save PDF</button><button class="close" onclick="SISExport.closePreview()">Close Preview</button></div>'+docHeader+bodyContent;
       document.body.appendChild(modal);
-      if(opts.autoPrint)setTimeout(()=>{try{window.print();}catch(error){console.error('SIS print failed:',error);}},700);
+      if(opts.autoPrint)setTimeout(()=>{try{printModal();}catch(error){console.error('SIS print failed:',error);}},700);
       return modal;
     }
     const pageSize=orientation==='portrait'?'portrait':'landscape';
@@ -65,7 +65,7 @@
     if(opts.autoPrint){let started=false;const trigger=()=>{if(started)return;started=true;try{w.focus();w.print();}catch(error){console.error('SIS print failed:',error);}};w.addEventListener('load',()=>setTimeout(trigger,500),{once:true});setTimeout(trigger,1200);}
     return w;
   }
-  function printModal(){const modal=document.getElementById('sisDocumentPreviewModal');if(!modal)return false;window.print();return true;}
+  function printModal(){const modal=document.getElementById('sisDocumentPreviewModal');if(!modal)return false;document.body.classList.add('sis-printing-modal');window.addEventListener('afterprint',()=>document.body.classList.remove('sis-printing-modal'),{once:true});window.print();return true;}
   function closePreview(){const modal=document.getElementById('sisDocumentPreviewModal');if(modal)modal.remove();}
   function previewCurrent(){const main=document.getElementById('main');if(!main)return alert('The current report is not available.');const clone=cleanClone(main),content=clone.innerHTML;if(!content.trim())return alert('There is no document content to preview.');return openPreview(content,'SIS '+(typeof page!=='undefined'?page:'Report'),document.getElementById('sisPrintOrientation')?.value||'landscape',{autoPrint:false});}
   function printCurrent(options){const main=document.getElementById('main');if(!main)return alert('The current report is not available.');const clone=cleanClone(main),content=clone.innerHTML;if(!content.trim())return alert('There is no document content to print.');const opts=options||{};return openPreview(content,opts.title||('SIS '+(typeof page!=='undefined'?page:'Report')),opts.orientation||document.getElementById('sisPrintOrientation')?.value||'landscape',{autoPrint:true});}
