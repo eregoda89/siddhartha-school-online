@@ -54,3 +54,88 @@ header small{letter-spacing:.7px}
 @media(max-width:900px){.sis-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sis-hero{padding:20px}.sis-hero img{width:86px;height:86px}}
 @media(max-width:600px){.sis-stats{grid-template-columns:1fr 1fr;gap:8px}.sis-stat{padding:10px;gap:8px}.sis-stat-icon{width:34px;height:34px;font-size:18px}.sis-stat b{font-size:20px}.sis-form-grid{grid-template-columns:1fr}.sis-span-2{grid-column:auto}.sis-hero{align-items:flex-start;padding:17px}.sis-hero img{width:64px;height:64px}.sis-hero p{font-size:12px}.sis-top-controls{width:100%}.sis-top-controls select{flex:1}.sis-login{margin:15px auto;padding:18px}.sis-login-brand img{width:62px;height:62px}}
 @media print{body[data-page^="leave"],body[data-page="myLeave"],body[data-page="studentInfo"],body[data-page="teacherInfo"]{background:white}body[data-page^="leave"] .sis-topbar,body[data-page="myLeave"] .sis-topbar,body[data-page="studentInfo"] .sis-topbar,body[data-page="teacherInfo"] .sis-topbar{display:none!important}.sis-hero{background:white;color:#142b50;box-shadow:none;padding:0;border-bottom:1px solid #aaa}.sis-hero h2,.sis-hero p{color:#142b50}.sis-hero img{width:45px;height:45px}.sis-stats{grid-template-columns:repeat(4,1fr)}.sis-stat{box-shadow:none}.sis-form-grid,.sis-class-assign,.tools{display:none!important}table{font-size:8pt}td,th{padding:4px}}
+
+
+/* SIS 4.1.0 export / print centre */
+.sis-export-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #d7e3f0;background:linear-gradient(135deg,#fff,#f4f8fd)}
+.sis-export-label{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:160px}
+.sis-export-label small{font-size:11px;color:#64748b}
+.sis-print-select{display:flex;align-items:center;gap:6px;font-size:12px;color:#52677d}
+#sisExportStatus{font-size:11px;color:#28724c;flex-basis:100%;min-height:14px}
+#sisExportStatus.error{color:#a62e43}
+#sisPrintHeader{display:none}
+.sis-print-brand{display:flex;flex-direction:column;gap:3px;border-bottom:2px solid #173b70;padding-bottom:7px}
+.sis-print-brand b{font-size:15pt;letter-spacing:.3px}
+.sis-print-brand span{font-size:8pt;color:#52677d}
+.sis-print-meta{font-size:8pt;color:#52677d;margin:5px 0 10px}
+@media(max-width:600px){
+  .sis-export-toolbar{align-items:stretch}
+  .sis-export-label{width:100%;margin:0 0 4px}
+  .sis-export-toolbar>button{flex:1 1 calc(50% - 8px);min-height:42px}
+  .sis-print-select{flex:1 1 100%;justify-content:space-between}
+  .sis-print-select select{min-width:55%;min-height:40px}
+  #sisExportStatus{font-size:10px}
+}
+@media print{
+  @page{margin:8mm}
+  nav,.sis-export-toolbar,.sis-topbar,.cloudStatus,.noPrint,.tools,footer,button,input,select,textarea{display:none!important}
+  #sisPrintHeader{display:block!important}
+  body{background:#fff!important;color:#111!important;font-size:9pt!important}
+  main{max-width:none!important;padding:0!important}
+  .panel{box-shadow:none!important;border:0!important;padding:4px!important;margin:3px 0!important;break-inside:avoid}
+  .scroll{overflow:visible!important}
+  table{width:100%!important;border-collapse:collapse!important;font-size:8pt!important}
+  thead{display:table-header-group}
+  tr{break-inside:avoid}
+  th,td{padding:4px!important;white-space:normal!important}
+  .sis-chat-groups,.sis-chat-compose{display:none!important}.sis-chat-layout{display:block!important}.sis-chat-messages{max-height:none!important;overflow:visible!important}.sis-chat-message{break-inside:avoid!important}
+}
+
+
+/* Staff chat */
+.sis-chat-shell{overflow:hidden}
+.sis-chat-layout{display:grid;grid-template-columns:minmax(210px,280px) minmax(0,1fr);gap:14px;min-height:520px}
+.sis-chat-groups{background:#f4f7fb;border:1px solid #dce6f1;border-radius:12px;padding:12px}
+.sis-chat-groups h3{font-size:14px;margin:2px 4px 10px}
+.sis-chat-group{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;color:#173b70;border:1px solid transparent;padding:10px;border-radius:9px;margin:3px 0}
+.sis-chat-group:hover,.sis-chat-group.active{background:#e3eefb;border-color:#c8dbef;color:#173b70}
+.sis-chat-group-icon{font-size:22px}
+.sis-chat-group span:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0}
+.sis-chat-group b{font-size:13px}
+.sis-chat-group small{font-size:11px;color:#64748b}
+.sis-chat-conversation{display:flex;flex-direction:column;min-width:0;border:1px solid #dce6f1;border-radius:12px;overflow:hidden;background:#fbfdff}
+.sis-chat-conversation-head{padding:13px 16px;background:#f1f6fc;border-bottom:1px solid #dce6f1}
+.sis-chat-conversation-head h3{margin:0;font-size:16px}
+.sis-chat-conversation-head small{color:#64748b}
+.sis-chat-messages{height:390px;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sis-chat-message{max-width:min(88%,720px);padding:10px 12px;border:1px solid #dce6f1;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(20,43,80,.04);align-self:flex-start}
+.sis-chat-message.own{align-self:flex-end;background:#eaf3ff;border-color:#c8dcf4}
+.sis-chat-message-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:10px;color:#64748b}
+.sis-chat-message-meta b{font-size:11px;color:#173b70}
+.sis-chat-message-meta time{margin-left:auto}
+.sis-chat-message p{margin:6px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.sis-chat-empty{margin:auto;text-align:center;padding:24px}
+.sis-chat-compose{padding:12px;border-top:1px solid #dce6f1;background:#fff}
+.sis-chat-compose textarea{resize:vertical;min-height:58px;max-height:140px}
+.sis-chat-compose-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px}
+.sis-chat-compose-foot small{color:#64748b}
+.sis-chat-privacy{font-size:11px;margin:12px 2px 0}
+.sis-chat-toast{position:fixed;right:18px;bottom:18px;z-index:9999;max-width:min(360px,calc(100vw - 36px));padding:12px 16px;border-radius:10px;background:#173b70;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:13px}
+@media(max-width:720px){
+  .sis-chat-layout{grid-template-columns:1fr;min-height:0}
+  .sis-chat-groups{display:flex;flex-wrap:wrap;gap:6px}
+  .sis-chat-groups h3{width:100%}
+  .sis-chat-group{width:auto;flex:1 1 145px;padding:9px}
+  .sis-chat-messages{height:48vh;min-height:260px}
+  .sis-chat-message{max-width:95%}
+}
+
+
+/* Cross-platform update centre */
+.sis-update-panel { border: 1px solid #c8d8eb; background: linear-gradient(135deg, #ffffff 0%, #f3f8ff 100%); }
+.sis-update-panel .sectionHead { align-items: flex-start; }
+.sis-update-panel .badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: #e5efff; color: #173b70; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.sis-update-status { margin: 12px 0; padding: 12px 14px; border-radius: 9px; background: #edf3fb; color: #173b70; font-size: 13px; line-height: 1.55; }
+.sis-update-status.success { background: #e7f7ee; color: #17623e; }
+.sis-update-status.error { background: #fff0f0; color: #9c2737; }
+.sis-update-status.loading { background: #fff8e6; color: #795300; }

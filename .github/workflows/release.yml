@@ -36,7 +36,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Check SIS project
         run: npm run check
@@ -69,7 +69,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Check SIS project
         run: npm run check
@@ -90,7 +90,6 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      ANDROID_VERSION_CODE: ${{ github.run_number }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -119,7 +118,7 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Check SIS project
         run: npm run check
@@ -162,6 +161,22 @@ jobs:
           mkdir -p release
           cp android/app/build/outputs/apk/release/app-release.apk "release/Siddhartha-School-App-${GITHUB_REF_NAME}.apk"
           cp android/app/build/outputs/bundle/release/app-release.aab "release/Siddhartha-School-App-${GITHUB_REF_NAME}.aab"
+          WEB_BUNDLE="SIS-WebBundle-${GITHUB_REF_NAME}.zip"
+          (cd www && zip -qr "../release/${WEB_BUNDLE}" .)
+          WEB_CHECKSUM="$(sha256sum "release/${WEB_BUNDLE}" | awk '{print $1}')"
+          WEB_BUNDLE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${WEB_BUNDLE}"
+          SIS_RELEASE_VERSION="${GITHUB_REF_NAME#v}" SIS_BUNDLE_URL="$WEB_BUNDLE_URL" SIS_BUNDLE_CHECKSUM="$WEB_CHECKSUM" node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const version = process.env.SIS_RELEASE_VERSION;
+          const manifest = {
+            version,
+            bundleId: version,
+            minimumNativeVersion: '4.1.0',
+            bundleUrl: process.env.SIS_BUNDLE_URL,
+            checksum: process.env.SIS_BUNDLE_CHECKSUM
+          };
+          fs.writeFileSync('release/sis-live-update.json', JSON.stringify(manifest, null, 2) + '\n');
+          NODE
 
       - name: Upload Android release files
         uses: actions/upload-artifact@v4

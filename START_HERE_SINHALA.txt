@@ -23,3 +23,33 @@ Secret / Service Role Key එක source code, APK හෝ chat එකට ඇත�
 
 
 Cross-Platform Edition: Windows EXE, macOS DMG, iPhone/iPad iOS සහ PWA setup සඳහා CROSS_PLATFORM_SETUP_SINHALA.md කියවන්න.
+
+
+SIS 4.1.0 – EXPORT / PRINT / STUDENT CONTACT / STAFF CHAT
+--------------------------------------------------------
+1. Take a fresh school-data.json backup before upgrading.
+2. Run supabase/migrations/003_sis_410_chat.sql once in Supabase SQL Editor.
+3. Deploy the updated Edge Function:
+   npx.cmd supabase functions deploy school-api --use-api
+4. Run:
+   npm.cmd ci
+   npm.cmd run check
+   npm.cmd run build
+5. Build the web/PWA and Android packages using GitHub Actions.
+6. Test Excel, CSV, Print / Save PDF and Android Share / Save on the target devices.
+7. Test Whole School Chat, assigned Class Chat access, message send/refresh, and contact-number visibility.
+
+Student contact fields: Student Phone, Parent Phone, Secondary Contact, WhatsApp Number.
+Chat is staff-only in this release. Student/Parent logins are not currently part of the SIS authentication model.
+
+
+CROSS-PLATFORM UPDATE SYSTEM – SIS 4.1.0
+--------------------------------------
+Windows: auto-check + background download + Restart and Install.
+Android: Google Play In-App Updates + signed Live Update web bundle.
+iOS: App Store native updates + compatible Live Update web bundle.
+PWA: Service Worker update check and refresh prompt.
+Settings -> Update Center -> Check for Updates.
+
+After adding the update plugins, run npm install, npm.cmd run check and npm.cmd run build.
+Read CROSS_PLATFORM_SETUP_SINHALA.md for platform limitations and release instructions.

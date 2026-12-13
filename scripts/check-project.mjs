@@ -7,10 +7,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = [
   'www/index.html', 'www/manifest.webmanifest', 'www/service-worker.js',
   'www/cloud-config.js', 'www/app.js', 'www/online.js', 'www/v3.js',
-  'www/sis-v4.js', 'www/sis-v4.css', 'www/native-bridge.js', 'www/icons/app-icon-1024.png',
+  'www/sis-v4.js', 'www/sis-v4.css', 'www/sis-chat.js', 'www/sis-export.js', 'www/native-bridge.js', 'www/icons/app-icon-1024.png',
   'src/native-bridge.js', 'supabase/migrations/001_online_school.sql',
-  'supabase/migrations/002_sis_v4.sql', 'supabase/functions/school-api/index.ts',
-  'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/create-macos-icon.sh',
+  'supabase/migrations/002_sis_v4.sql', 'supabase/migrations/003_sis_410_chat.sql', 'supabase/functions/school-api/index.ts',
+  'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/test-export.mjs', 'scripts/test-chat.mjs', 'scripts/create-macos-icon.sh',
   'scripts/apply-ios-icons.sh', 'scripts/configure-android-signing.mjs',
   '.github/workflows/android-apk.yml', '.github/workflows/release.yml',
   '.github/workflows/github-pages.yml', '.github/workflows/desktop-build.yml',
@@ -29,10 +29,16 @@ const cloud = fs.readFileSync(path.join(root, 'www/cloud-config.js'), 'utf8');
 const checks = [
   [pkg.version.startsWith('4.'), 'package version must remain in SIS V4 series'],
   [pkg.dependencies?.['@capacitor/ios'], '@capacitor/ios dependency is required'],
+  [pkg.dependencies?.['@capawesome/capacitor-app-update'], 'Capacitor App Update plugin is required'],
+  [pkg.dependencies?.['@capawesome/capacitor-live-update'], 'Capacitor Live Update plugin is required'],
   [pkg.devDependencies?.electron, 'Electron dependency is required'],
   [pkg.devDependencies?.['electron-builder'], 'electron-builder dependency is required'],
   [pkg.dependencies?.['electron-updater'], 'electron-updater dependency is required'],
   [/autoUpdater\.checkForUpdates\(\)/.test(fs.readFileSync(path.join(root, 'desktop/main.cjs'), 'utf8')), 'Windows desktop auto-update check is required'],
+  [/sis:update-check/.test(fs.readFileSync(path.join(root, 'desktop/main.cjs'), 'utf8')), 'Windows manual update check bridge is required'],
+  [/AppUpdate/.test(fs.readFileSync(path.join(root, 'src/native-bridge.js'), 'utf8')), 'Android/iOS store update plugin must be registered'],
+  [/LiveUpdate/.test(fs.readFileSync(path.join(root, 'src/native-bridge.js'), 'utf8')), 'Android/iOS live update plugin must be registered'],
+  [/sisCheckForUpdates/.test(fs.readFileSync(path.join(root, 'www/app.js'), 'utf8')), 'In-app Update Center is required'],
   [pkg.main === 'desktop/main.cjs', 'Electron main entry must be desktop/main.cjs'],
   [cap.appId === 'lk.school.siddhartha.online', 'Capacitor appId must remain unchanged'],
   [manifest.display === 'standalone', 'PWA must remain installable in standalone mode'],
@@ -47,7 +53,7 @@ if (failed.length) {
 
 const syntaxFiles = [
   'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/configure-android-signing.mjs', 'www/app.js', 'www/analytics.js',
-  'www/online.js', 'www/v3.js', 'www/sis-v4.js', 'www/service-worker.js'
+  'www/online.js', 'www/v3.js', 'www/sis-v4.js', 'www/sis-chat.js', 'www/sis-export.js', 'www/service-worker.js'
 ];
 for (const file of syntaxFiles) {
   const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
@@ -57,5 +63,17 @@ for (const file of syntaxFiles) {
   }
 }
 
+const exportTest = spawnSync(process.execPath, [path.join(root, 'scripts/test-export.mjs')], { encoding: 'utf8' });
+if (exportTest.status !== 0) {
+  console.error(`Export tests failed:\n${exportTest.stderr || exportTest.stdout}`);
+  process.exit(exportTest.status || 1);
+}
+console.log(exportTest.stdout.trim());
+const chatTest = spawnSync(process.execPath, [path.join(root, 'scripts/test-chat.mjs')], { encoding: 'utf8' });
+if (chatTest.status !== 0) {
+  console.error(`Chat tests failed:\n${chatTest.stderr || chatTest.stdout}`);
+  process.exit(chatTest.status || 1);
+}
+console.log(chatTest.stdout.trim());
 console.log(`SIS ${pkg.version} cross-platform project checks passed.`);
 console.log('This check does not compile Windows, macOS, iOS or Android binaries, deploy Supabase, or submit apps to stores.');

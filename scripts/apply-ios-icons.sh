@@ -50,3 +50,34 @@ cat > "$ICONSET/Contents.json" <<'JSON'
 JSON
 
 echo "Applied SIS icon to iOS asset catalog"
+
+
+# Capawesome Live Update uses UserDefaults; merge the required privacy reason.
+PRIVACY_MANIFEST="$ROOT/ios/App/PrivacyInfo.xcprivacy"
+/usr/bin/python3 - "$PRIVACY_MANIFEST" <<'PY'
+import os
+import plistlib
+import sys
+
+path = sys.argv[1]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+if os.path.exists(path):
+    with open(path, 'rb') as handle:
+        data = plistlib.load(handle)
+else:
+    data = {}
+entries = data.setdefault('NSPrivacyAccessedAPITypes', [])
+api_type = 'NSPrivacyAccessedAPICategoryUserDefaults'
+existing = next((entry for entry in entries if entry.get('NSPrivacyAccessedAPIType') == api_type), None)
+if existing is None:
+    entries.append({
+        'NSPrivacyAccessedAPIType': api_type,
+        'NSPrivacyAccessedAPITypeReasons': ['CA92.1']
+    })
+else:
+    reasons = existing.setdefault('NSPrivacyAccessedAPITypeReasons', [])
+    if 'CA92.1' not in reasons:
+        reasons.append('CA92.1')
+with open(path, 'wb') as handle:
+    plistlib.dump(data, handle, fmt=plistlib.FMT_XML, sort_keys=False)
+PY

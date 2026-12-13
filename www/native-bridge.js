@@ -1148,6 +1148,136 @@
     }
   });
 
+  // node_modules/@capawesome/capacitor-app-update/dist/esm/web.js
+  var web_exports3 = {};
+  __export(web_exports3, {
+    AppUpdateWeb: () => AppUpdateWeb
+  });
+  var AppUpdateWeb;
+  var init_web3 = __esm({
+    "node_modules/@capawesome/capacitor-app-update/dist/esm/web.js"() {
+      init_dist();
+      AppUpdateWeb = class extends WebPlugin {
+        async getAppUpdateInfo() {
+          throw new Error("Web platform is not supported.");
+        }
+        async openAppStore() {
+          throw new Error("Web platform is not supported.");
+        }
+        async performImmediateUpdate() {
+          throw new Error("Web platform is not supported.");
+        }
+        async startFlexibleUpdate() {
+          throw new Error("Web platform is not supported.");
+        }
+        async completeFlexibleUpdate() {
+          throw new Error("Web platform is not supported.");
+        }
+      };
+    }
+  });
+
+  // node_modules/@capawesome/capacitor-live-update/dist/esm/web.js
+  var web_exports4 = {};
+  __export(web_exports4, {
+    LiveUpdateWeb: () => LiveUpdateWeb
+  });
+  var LiveUpdateWeb;
+  var init_web4 = __esm({
+    "node_modules/@capawesome/capacitor-live-update/dist/esm/web.js"() {
+      init_dist();
+      LiveUpdateWeb = class extends WebPlugin {
+        async clearBlockedBundles() {
+          this.throwUnimplementedError();
+        }
+        async deleteBundle(_options) {
+          this.throwUnimplementedError();
+        }
+        async downloadBundle(_options) {
+          this.throwUnimplementedError();
+        }
+        async fetchChannels() {
+          this.throwUnimplementedError();
+        }
+        async fetchLatestBundle() {
+          this.throwUnimplementedError();
+        }
+        async getBlockedBundles() {
+          this.throwUnimplementedError();
+        }
+        async getBundle() {
+          this.throwUnimplementedError();
+        }
+        async getBundles() {
+          this.throwUnimplementedError();
+        }
+        async getDownloadedBundles() {
+          this.throwUnimplementedError();
+        }
+        async getChannel() {
+          this.throwUnimplementedError();
+        }
+        async getConfig() {
+          this.throwUnimplementedError();
+        }
+        async getCurrentBundle() {
+          this.throwUnimplementedError();
+        }
+        async getCustomId() {
+          this.throwUnimplementedError();
+        }
+        async getDeviceId() {
+          this.throwUnimplementedError();
+        }
+        async getNextBundle() {
+          this.throwUnimplementedError();
+        }
+        async getVersionCode() {
+          this.throwUnimplementedError();
+        }
+        async getVersionName() {
+          this.throwUnimplementedError();
+        }
+        async isSyncing() {
+          this.throwUnimplementedError();
+        }
+        async ready() {
+          this.throwUnimplementedError();
+        }
+        async reload() {
+          this.throwUnimplementedError();
+        }
+        async reset() {
+          this.throwUnimplementedError();
+        }
+        async resetConfig() {
+          this.throwUnimplementedError();
+        }
+        async setBundle(_options) {
+          this.throwUnimplementedError();
+        }
+        async setChannel(_options) {
+          this.throwUnimplementedError();
+        }
+        async setConfig(_options) {
+          this.throwUnimplementedError();
+        }
+        async setCustomId(_options) {
+          this.throwUnimplementedError();
+        }
+        async setNextBundle(_options) {
+          this.throwUnimplementedError();
+        }
+        async sync() {
+          this.throwUnimplementedError();
+        }
+        throwUnimplementedError() {
+          throw this.unimplemented("Not implemented on web.");
+        }
+      };
+    }
+  });
+
   // node_modules/@capacitor/filesystem/dist/esm/index.js
   init_dist();
 
@@ -1211,8 +1341,75 @@
     web: () => Promise.resolve().then(() => (init_web2(), web_exports2)).then((m) => new m.ShareWeb())
   });
 
+  // node_modules/@capawesome/capacitor-app-update/dist/esm/index.js
+  init_dist();
+
+  // node_modules/@capawesome/capacitor-app-update/dist/esm/definitions.js
+  var AppUpdateAvailability;
+  (function(AppUpdateAvailability2) {
+    AppUpdateAvailability2[AppUpdateAvailability2["UNKNOWN"] = 0] = "UNKNOWN";
+    AppUpdateAvailability2[AppUpdateAvailability2["UPDATE_NOT_AVAILABLE"] = 1] = "UPDATE_NOT_AVAILABLE";
+    AppUpdateAvailability2[AppUpdateAvailability2["UPDATE_AVAILABLE"] = 2] = "UPDATE_AVAILABLE";
+    AppUpdateAvailability2[AppUpdateAvailability2["UPDATE_IN_PROGRESS"] = 3] = "UPDATE_IN_PROGRESS";
+  })(AppUpdateAvailability || (AppUpdateAvailability = {}));
+  var FlexibleUpdateInstallStatus;
+  (function(FlexibleUpdateInstallStatus2) {
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["UNKNOWN"] = 0] = "UNKNOWN";
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["PENDING"] = 1] = "PENDING";
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["DOWNLOADING"] = 2] = "DOWNLOADING";
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["INSTALLING"] = 3] = "INSTALLING";
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["INSTALLED"] = 4] = "INSTALLED";
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["FAILED"] = 5] = "FAILED";
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["CANCELED"] = 6] = "CANCELED";
+    FlexibleUpdateInstallStatus2[FlexibleUpdateInstallStatus2["DOWNLOADED"] = 11] = "DOWNLOADED";
+  })(FlexibleUpdateInstallStatus || (FlexibleUpdateInstallStatus = {}));
+  var AppUpdateResultCode;
+  (function(AppUpdateResultCode2) {
+    AppUpdateResultCode2[AppUpdateResultCode2["OK"] = 0] = "OK";
+    AppUpdateResultCode2[AppUpdateResultCode2["CANCELED"] = 1] = "CANCELED";
+    AppUpdateResultCode2[AppUpdateResultCode2["FAILED"] = 2] = "FAILED";
+    AppUpdateResultCode2[AppUpdateResultCode2["NOT_AVAILABLE"] = 3] = "NOT_AVAILABLE";
+    AppUpdateResultCode2[AppUpdateResultCode2["NOT_ALLOWED"] = 4] = "NOT_ALLOWED";
+    AppUpdateResultCode2[AppUpdateResultCode2["INFO_MISSING"] = 5] = "INFO_MISSING";
+  })(AppUpdateResultCode || (AppUpdateResultCode = {}));
+
+  // node_modules/@capawesome/capacitor-app-update/dist/esm/index.js
+  var AppUpdate = registerPlugin("AppUpdate", {
+    web: () => Promise.resolve().then(() => (init_web3(), web_exports3)).then((m) => new m.AppUpdateWeb())
+  });
+
+  // node_modules/@capawesome/capacitor-live-update/dist/esm/index.js
+  init_dist();
+
+  // node_modules/@capawesome/capacitor-live-update/dist/esm/definitions.js
+  var ErrorCode;
+  (function(ErrorCode2) {
+    ErrorCode2["BundleAlreadyExists"] = "BUNDLE_ALREADY_EXISTS";
+    ErrorCode2["BundleNotFound"] = "BUNDLE_NOT_FOUND";
+    ErrorCode2["RequestFailed"] = "REQUEST_FAILED";
+    ErrorCode2["SyncInProgress"] = "SYNC_IN_PROGRESS";
+  })(ErrorCode || (ErrorCode = {}));
+
+  // node_modules/@capawesome/capacitor-live-update/dist/esm/index.js
+  var LiveUpdate = registerPlugin("LiveUpdate", {
+    web: () => Promise.resolve().then(() => (init_web4(), web_exports4)).then((m) => new m.LiveUpdateWeb())
+  });
+
   // src/native-bridge.js
-  window.SchoolNative = { Filesystem, Directory, Share };
+  var liveUpdateReady = window.Capacitor?.isNativePlatform?.() ? LiveUpdate.ready().catch((error) => {
+    console.warn("SIS live-update readiness check failed:", error);
+    return null;
+  }) : Promise.resolve(null);
+  window.SchoolNative = {
+    Filesystem,
+    Directory,
+    Share,
+    AppUpdate,
+    AppUpdateAvailability,
+    FlexibleUpdateInstallStatus,
+    LiveUpdate,
+    liveUpdateReady
+  };
 })();
 /*! Bundled license information:
 

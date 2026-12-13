@@ -77,16 +77,21 @@ const keystorePath = process.env.ANDROID_KEYSTORE_PATH;
 const storePassword = process.env.ANDROID_KEYSTORE_PASSWORD;
 const keyAlias = process.env.ANDROID_KEY_ALIAS;
 const keyPassword = process.env.ANDROID_KEY_PASSWORD;
-const versionCode = Number(process.env.ANDROID_VERSION_CODE);
+
+const pkg = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
+const versionParts = String(pkg.version).split('-')[0].split('.').map(Number);
+if (versionParts.length !== 3 || versionParts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 99)) {
+  fail('package.json version must use MAJOR.MINOR.PATCH with each number between 0 and 99.');
+}
+const derivedVersionCode = versionParts[0] * 10000000 + versionParts[1] * 100000 + versionParts[2] * 1000;
+const versionCode = Number(process.env.ANDROID_VERSION_CODE || derivedVersionCode);
 
 if (!keystorePath || !fs.existsSync(keystorePath)) fail('ANDROID_KEYSTORE_PATH is missing or the keystore file does not exist.');
 if (!storePassword || !keyAlias || !keyPassword) fail('One or more Android signing secrets are missing.');
 if (!Number.isSafeInteger(versionCode) || versionCode < 1 || versionCode > 2100000000) {
-  fail('ANDROID_VERSION_CODE must be an integer between 1 and 2100000000.');
+  fail('Derived Android versionCode must be an integer between 1 and 2100000000.');
 }
 if (!fs.existsSync(gradleFile)) fail(`Gradle file not found: ${gradleFile}`);
-
-const pkg = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
 let source = fs.readFileSync(gradleFile, 'utf8');
 const androidBlock = findBlock(source, /\bandroid\s*\{/m);
 if (!androidBlock) fail('Could not locate the android { } block in app/build.gradle.');
@@ -110,177 +115,30 @@ if (/^\s*versionName\s+.*$/m.test(defaultBody)) {
 }
 androidBody = androidBody.slice(0, defaultConfig.open + 1) + defaultBody + androidBody.slice(defaultConfig.close);
 
-const signingBlock =
-function upsertGradleProperty(body, name, value) {
-  const pattern = new RegExp(
-    `^[\\t ]*${name}\\b[^\\r\\n]*`,
-    'm'
-  );
-
-  const replacement = `            ${name} ${value}`;
-
-  if (pattern.test(body)) {
-    return body.replace(pattern, replacement);
-  }
-
-  return `${body.replace(/[\\t ]*$/, '')}\n${replacement}\n`;
+const signingBlock = `\n    signingConfigs {\n        release {\n            storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))\n            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')\n            keyAlias System.getenv('ANDROID_KEY_ALIAS')\n            keyPassword System.getenv('ANDROID_KEY_PASSWORD')\n        }\n    }\n`;
+let buildTypes = findBlock(androidBody, /\bbuildTypes\s*\{/m);
+if (!/\bsigningConfigs\s*\{/.test(androidBody)) {
+  const insertAt = buildTypes ? buildTypes.start : androidBody.length;
+  androidBody = androidBody.slice(0, insertAt) + signingBlock + androidBody.slice(insertAt);
 }
 
-const signingConfigs = findBlock(
-  androidBody,
-  /\bsigningConfigs\s*\{/m
-);
-
-if (!signingConfigs) {
-  const signingBlock = `
-    signingConfigs {
-        release {
-            storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
-            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-            keyAlias System.getenv('ANDROID_KEY_ALIAS')
-            keyPassword System.getenv('ANDROID_KEY_PASSWORD')
-        }
-    }
-`;
-
-  const existingBuildTypes = findBlock(
-    androidBody,
-    /\bbuildTypes\s*\{/m
-  );
-
-  const insertAt = existingBuildTypes
-    ? existingBuildTypes.start
-    : androidBody.length;
-
-  androidBody =
-    androidBody.slice(0, insertAt) +
-    signingBlock +
-    androidBody.slice(insertAt);
-
-} else {
-  let signingBody = androidBody.slice(
-    signingConfigs.open + 1,
-    signingConfigs.close
-  );
-
-  const releaseSigning = findBlock(
-    signingBody,
-    /\brelease\s*\{/m
-  );
-
-  if (!releaseSigning) {
-    signingBody += `
-        release {
-            storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
-            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-            keyAlias System.getenv('ANDROID_KEY_ALIAS')
-            keyPassword System.getenv('ANDROID_KEY_PASSWORD')
-        }
-`;
-  } else {
-    let releaseBody = signingBody.slice(
-      releaseSigning.open + 1,
-      releaseSigning.close
-    );
-
-    releaseBody = upsertGradleProperty(
-      releaseBody,
-      'storeFile',
-      "file(System.getenv('ANDROID_KEYSTORE_PATH'))"
-    );
-
-    releaseBody = upsertGradleProperty(
-      releaseBody,
-      'storePassword',
-      "System.getenv('ANDROID_KEYSTORE_PASSWORD')"
-    );
-
-    releaseBody = upsertGradleProperty(
-      releaseBody,
-      'keyAlias',
-      "System.getenv('ANDROID_KEY_ALIAS')"
-    );
-
-    releaseBody = upsertGradleProperty(
-      releaseBody,
-      'keyPassword',
-      "System.getenv('ANDROID_KEY_PASSWORD')"
-    );
-
-    signingBody =
-      signingBody.slice(0, releaseSigning.open + 1) +
-      releaseBody +
-      signingBody.slice(releaseSigning.close);
-  }
-
-  androidBody =
-    androidBody.slice(0, signingConfigs.open + 1) +
-    signingBody +
-    androidBody.slice(signingConfigs.close);
-}
-
-let buildTypes = findBlock(
-  androidBody,
-  /\bbuildTypes\s*\{/m
-);
-
+buildTypes = findBlock(androidBody, /\bbuildTypes\s*\{/m);
 if (!buildTypes) {
-  androidBody += `
-    buildTypes {
-        release {
-            signingConfig signingConfigs.release
-            minifyEnabled false
-        }
-    }
-`;
+  androidBody += `\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false\n        }\n    }\n`;
 } else {
-  let buildTypesBody = androidBody.slice(
-    buildTypes.open + 1,
-    buildTypes.close
-  );
-
-  let releaseBlock = findBlock(
-    buildTypesBody,
-    /\brelease\s*\{/m
-  );
-
+  let buildTypesBody = androidBody.slice(buildTypes.open + 1, buildTypes.close);
+  let releaseBlock = findBlock(buildTypesBody, /\brelease\s*\{/m);
   if (!releaseBlock) {
-    buildTypesBody += `
-        release {
-            signingConfig signingConfigs.release
-            minifyEnabled false
-        }
-`;
+    buildTypesBody += `\n        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false\n        }\n`;
   } else {
-    let releaseBody = buildTypesBody.slice(
-      releaseBlock.open + 1,
-      releaseBlock.close
-    );
-
-    const signingConfigPattern =
-      /^[\t ]*signingConfig\b[^\r\n]*$/m;
-
-    if (signingConfigPattern.test(releaseBody)) {
-      releaseBody = releaseBody.replace(
-        signingConfigPattern,
-        '            signingConfig signingConfigs.release'
-      );
-    } else {
-      releaseBody =
-        '\n            signingConfig signingConfigs.release' +
-        releaseBody;
+    const releaseBody = buildTypesBody.slice(releaseBlock.open + 1, releaseBlock.close);
+    if (!/\bsigningConfig\s+signingConfigs\.release/.test(releaseBody)) {
+      buildTypesBody = buildTypesBody.slice(0, releaseBlock.open + 1)
+        + `\n            signingConfig signingConfigs.release`
+        + buildTypesBody.slice(releaseBlock.open + 1);
     }
-
-    buildTypesBody =
-      buildTypesBody.slice(0, releaseBlock.open + 1) +
-      releaseBody +
-      buildTypesBody.slice(releaseBlock.close);
   }
-
-  androidBody =
-    androidBody.slice(0, buildTypes.open + 1) +
-    buildTypesBody +
-    androidBody.slice(buildTypes.close);
+  androidBody = androidBody.slice(0, buildTypes.open + 1) + buildTypesBody + androidBody.slice(buildTypes.close);
 }
 
 source = source.slice(0, androidBlock.open + 1) + androidBody + source.slice(androidBlock.close);

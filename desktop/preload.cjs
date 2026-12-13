@@ -1,9 +1,11 @@
 'use strict';
 
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
-// Expose only harmless platform metadata. No Node.js or filesystem APIs are exposed.
+// Expose a narrow, read-only bridge. No filesystem or Node.js APIs are exposed.
 contextBridge.exposeInMainWorld('SISDesktop', Object.freeze({
   platform: process.platform,
-  electronVersion: process.versions.electron
+  electronVersion: process.versions.electron,
+  appVersion: process.env.npm_package_version || '4.1.0',
+  checkForUpdates: () => ipcRenderer.invoke('sis:update-check')
 }));

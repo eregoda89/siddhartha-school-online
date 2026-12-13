@@ -147,3 +147,50 @@ npm run build
 ```
 
 Windows installer build: `npm run desktop:dist:win` (Windows computer එකක). macOS installer build: `bash scripts/create-macos-icon.sh` පසුව `npm run desktop:dist:mac` (macOS computer එකක). iOS native project සඳහා Mac + Xcode අවශ්‍ය වේ; iPhone/iPad PWA එක Safari → Share → Add to Home Screen මඟින් install කළ හැක.
+
+
+## SIS 4.1.0 – Export, Print, Student Contacts සහ Staff Chat
+
+### Download / Print Center
+- සියලුම logged-in Modules තුළ `Download & Print` toolbar එක පෙන්වයි.
+- Current screen එකට අදාළ Excel (`.xlsx`) සහ CSV export ලබාගත හැක.
+- `Print / Save PDF` මඟින් A4 Portrait හෝ Landscape Print dialog එක විවෘත වේ. Browser Print dialog එකේ `Save as PDF` තෝරා PDF එක සුරකින්න.
+- Admin / Principal සඳහා whole-school workbook එකක් ඇත: Summary, Students, Marks, Attendance, Subjects සහ Teachers worksheets.
+- Android Capacitor තුළ exported files native Share / Save sheet හරහා යවයි.
+- Export එකේ file generation සහ size පරීක්ෂා කරයි. අවසාන device/browser download එක සහ PDF printer output එක target device එකේ අතින් පරීක්ෂා කළ යුතුය.
+
+### Student Contact Fields
+- Student Phone, Parent / Guardian Phone, Secondary Contact සහ WhatsApp Number.
+- Student Excel template එකට අදාළ columns එකතු කර ඇත.
+- Phone numbers text ලෙස තබා leading zero සහ country code ආරක්ෂා කරයි.
+- Admin / Principal හට සියලු student contact details පෙන්වයි. Class Teacher හට තමන්ට පවරා ඇති පන්තියේ contacts පමණක් පෙන්වයි. අනෙක් staff roles සඳහා contact fields server-side response එකෙන් ඉවත් කරයි.
+
+### Staff Chat
+- Whole School staff group එක.
+- SIS class list එකේ සෑම පන්තියකටම වෙනම staff chat group එකක්.
+- Class group access එක active staff profile එකේ assigned classes අනුව server-side පරීක්ෂා කරයි. Admin / Principal හට සියලු groups වෙත ප්‍රවේශය ඇත.
+- Messages උපරිම අකුරු 2,000ක්; latest messages 100ක් පෙන්වයි; open chat එකේදී තත්පර 15කට වරක් refresh වේ.
+- Browser notification permission එක user විසින් Enable Notifications button එකෙන් ලබාදිය හැක.
+- දැනට Staff-only chat වේ. Student / Parent self-service login accounts මෙම source එකේ නොමැති නිසා දෙමාපියන්ට chat access ලබාදෙන්නේ නැත.
+
+### Database Migration / Deploy
+1. පළමුව `Settings → Download backup` භාවිතයෙන් backup එකක් ගන්න.
+2. Supabase SQL Editor තුළ `supabase/migrations/003_sis_410_chat.sql` එක එක් වරක් Run කරන්න.
+3. Updated Edge Function එක deploy කරන්න:
+   `npx.cmd supabase functions deploy school-api --use-api`
+4. Project root එකේ `npm.cmd ci`, `npm.cmd run check`, `npm.cmd run build` ධාවනය කරන්න.
+5. GitHub Actions Web/PWA සහ Android workflows build සාර්ථකද බලන්න.
+6. Android APK install කර Excel download, CSV download, print/save PDF, staff-only chat, assigned-class permissions සහ phone-number privacy පරීක්ෂා කරන්න.
+
+**Important:** `npm run check` project structure සහ JavaScript syntax checks පමණක් පරීක්ෂා කරයි. එය Supabase migration/deployment, Android APK build, browser download, PDF output හෝ live chat production test එකක් නොවේ.
+
+
+## SIS 4.1.0 – Cross-Platform Update System
+
+- Windows: GitHub Releases හරහා auto-check, background download සහ Restart & Install.
+- Android: Google Play In-App Updates + compatible web assets සඳහා GitHub Release Live Update.
+- iOS: compatible web assets සඳහා Live Update; native binary updates App Store / TestFlight හරහා පමණි.
+- Web/PWA: Service Worker update check සහ refresh prompt.
+- Settings → Update Center තුළ manual update check එකක් ඇත.
+
+Update එකක් install කිරීමෙන් දෙවන App එකක් නිර්මාණය නොවේ. එකම App ID සහ Android signing key රඳවාගෙන දැනට ඇති App එක update වේ. Native platform changes සඳහා අදාළ platform release package එක අවශ්‍ය වේ. සම්පූර්ණ සීමා සහ release steps සඳහා `CROSS_PLATFORM_SETUP_SINHALA.md` බලන්න.

@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, protocol, shell, session } = require('electron');
+const { app, BrowserWindow, dialog, protocol, shell, session, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -8,6 +8,7 @@ const path = require('node:path');
 const WEB_ROOT = path.resolve(__dirname, '..', 'www');
 const APP_URL = 'sis://app/index.html';
 let mainWindow;
+let manualUpdateCheckRequested = false;
 
 // Register a secure, standard app origin before Electron becomes ready.
 protocol.registerSchemesAsPrivileged([{
@@ -113,40 +114,57 @@ function createWindow() {
   mainWindow.loadURL(APP_URL);
 }
 
+async function requestDesktopUpdateCheck() {
+  if (!app.isPackaged || process.platform !== 'win32') {
+    return { status: 'unsupported', message: 'Windows packaged application updates are not available in this environment.' };
+  }
+  if (manualUpdateCheckRequested) return { status: 'checking' };
+  manualUpdateCheckRequested = true;
+  try {
+    await autoUpdater.checkForUpdates();
+    return { status: 'checking' };
+  } catch (error) {
+    manualUpdateCheckRequested = false;
+    throw new Error(error?.message || 'Could not check for updates.');
+  }
+}
+
+ipcMain.handle('sis:update-check', requestDesktopUpdateCheck);
+
 function configureAutoUpdates() {
-  // Windows NSIS releases use GitHub Releases. macOS updates remain manual until
-  // the app is Developer ID signed and notarized.
+  // Windows NSIS releases use GitHub Releases. macOS remains manual until
+  // Developer ID signing and notarization are configured.
   if (!app.isPackaged || process.platform !== 'win32') return;
 
-  autoUpdater.autoDownload = false;
+  autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
 
   autoUpdater.on('update-available', async info => {
+    manualUpdateCheckRequested = false;
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    const result = await dialog.showMessageBox(mainWindow, {
+    await dialog.showMessageBox(mainWindow, {
       type: 'info',
       title: 'Siddhartha Information System Update',
       message: `Version ${info.version} is available.`,
-      detail: 'Would you like to download the update now? You can continue using the system while it downloads.',
-      buttons: ['Download Update', 'Later'],
+      detail: 'The update is downloading automatically in the background. You can continue using SIS.',
+      buttons: ['OK'],
       defaultId: 0,
-      cancelId: 1,
       noLink: true
     });
-    if (result.response === 0) {
-      try {
-        await autoUpdater.downloadUpdate();
-      } catch (error) {
-        console.error('SIS update download failed:', error);
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          await dialog.showMessageBox(mainWindow, {
-            type: 'warning',
-            title: 'Update Download Failed',
-            message: 'The update could not be downloaded. Please try again later.'
-          });
-        }
-      }
-    }
+  });
+
+  autoUpdater.on('update-not-available', async info => {
+    if (!manualUpdateCheckRequested) return;
+    manualUpdateCheckRequested = false;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Siddhartha Information System',
+      message: `You are using the latest version (${info.version || app.getVersion()}).`,
+      buttons: ['OK'],
+      defaultId: 0,
+      noLink: true
+    });
   });
 
   autoUpdater.on('update-downloaded', async info => {
@@ -155,7 +173,7 @@ function configureAutoUpdates() {
       type: 'info',
       title: 'Update Ready',
       message: `Siddhartha Information System ${info.version} is ready to install.`,
-      detail: 'Restart the application now to finish installing the update.',
+      detail: 'Restart the application now to finish updating the existing SIS installation. Your school data is not deleted.',
       buttons: ['Restart and Install', 'Later'],
       defaultId: 0,
       cancelId: 1,
@@ -164,8 +182,20 @@ function configureAutoUpdates() {
     if (result.response === 0) autoUpdater.quitAndInstall();
   });
 
-  autoUpdater.on('error', error => {
+  autoUpdater.on('error', async error => {
     console.error('SIS auto-update error:', error);
+    const wasManual = manualUpdateCheckRequested;
+    manualUpdateCheckRequested = false;
+    if (wasManual && mainWindow && !mainWindow.isDestroyed()) {
+      await dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'Update Check Failed',
+        message: 'SIS could not check for updates. Please check your internet connection and try again.',
+        detail: error?.message || '',
+        buttons: ['OK'],
+        noLink: true
+      });
+    }
   });
 
   if (mainWindow) {
@@ -173,7 +203,7 @@ function configureAutoUpdates() {
       setTimeout(() => {
         if (mainWindow && !mainWindow.isDestroyed()) {
           autoUpdater.checkForUpdates().catch(error => {
-            console.error('SIS update check failed:', error);
+            console.error('SIS automatic update check failed:', error);
           });
         }
       }, 7000);

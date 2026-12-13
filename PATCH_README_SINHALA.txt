@@ -1,45 +1,55 @@
-SIS V4.0.2 UPDATE SYSTEM PATCH
+SIS 4.1.0 CROSS-PLATFORM UPDATE SYSTEM PATCH
 
-මෙම Patch එක SIS_V4_CrossPlatform_4.0.1 project එකට යෙදීමට:
+මෙම Patch එක දැනට තිබෙන SIS 4.1.0 source project එකට යෙදීමට සකස් කර ඇත. වෙනම App එකක් හෝ දෙවන App ID එකක් නිර්මාණය නොකරයි. Android package ID / iOS bundle ID එක lk.school.siddhartha.online ලෙසම තබා ඇත.
 
-1. ඔබගේ දැනට තිබෙන Siddhartha_Online_Android project folder එකේ backup එකක් ගන්න.
-2. මෙම ZIP එක project root folder එකට Extract කරන්න. Folder structure merge/overwrite වීමට ඉඩ දෙන්න.
-3. PowerShell එක project root එකේ open කර පහත commands එකින් එක run කරන්න:
+1. දැනට තිබෙන project folder එක සහ Supabase school data backup කරන්න.
+2. මෙම ZIP එක extract කර, එහි folder structure එක ඔබගේ existing project root එකට merge/overwrite කරන්න.
+3. PowerShell තුළ project root එකට ගොස් පහත commands එකින් එක ධාවනය කරන්න:
 
    npm.cmd install
    npm.cmd run check
    npm.cmd run build
 
-4. npm install මඟින් package-lock.json update වේ. එය Git status තුළ පෙන්වන්නේද බලන්න.
-5. පහත commands මඟින් patch එක commit/push කරන්න:
+   වැදගත්: අලුත් Capacitor plugins දෙක package.json වෙත එකතු කර ඇත. npm.cmd install මඟින් package-lock.json යාවත්කාලීන කළ යුතුය. පළමු වරට npm.cmd ci භාවිතා නොකරන්න.
+
+4. Git status පරීක්ෂා කර package-lock.json ද වෙනස් වී ඇති බව තහවුරු කරන්න.
+5. වෙනස්කම් පරීක්ෂා කර commit/push කරන්න:
 
    git status --short
-   git add package.json package-lock.json desktop/main.cjs scripts/configure-android-signing.mjs scripts/check-project.mjs .github/workflows/android-apk.yml .github/workflows/release.yml CROSS_PLATFORM_SETUP_SINHALA.md
+   git diff --check
+   git add -A
    git diff --cached --check
-   git commit -m "Add signed Android releases and Windows auto updates"
+   git commit -m "Add SIS 4.1.0 cross-platform update system"
    git push origin main
 
-6. GitHub Actions තුළ "Build Signed Android APK and AAB" workflow එක සාර්ථකද බලන්න.
-7. GitHub Release එක සෑදීමට version එක package.json හි 4.0.2 බව තහවුරු කර:
+6. GitHub Actions තුළ පහත workflows සාර්ථකද පරීක්ෂා කරන්න:
+   - Build Signed Android APK and AAB
+   - Build SIS Desktop Apps
+   - Build SIS iOS Simulator App
+   - Deploy web/PWA edition
 
-   git tag v4.0.2
-   git push origin v4.0.2
+7. package.json version 4.1.0 බව තහවුරු කර release tag එක push කරන්න:
 
-8. Actions තුළ "Release SIS Cross-Platform Apps" workflow එක සාර්ථක වූ පසු GitHub Releases තුළ Windows EXE, Android APK/AAB සහ macOS DMG පෙන්විය යුතුය.
+   git tag v4.1.0
+   git push origin v4.1.0
+
+8. Release SIS Cross-Platform Apps workflow එක සාර්ථක වූ පසු GitHub Releases තුළ Windows installer, Android APK/AAB, SIS-WebBundle-v4.1.0.zip සහ sis-live-update.json පෙන්විය යුතුය.
+
+UPDATE ක්‍රියාකාරීත්වය:
+- Windows: startup auto-check, background download, Restart and Install; Settings → Update Center තුළ manual check.
+- Android: Google Play In-App Update (Play Store හරහා install කළ app සඳහා) සහ GitHub Release Live Update.
+- iOS: Live Update web assets; native app update සඳහා App Store / TestFlight. iOS App Store එකෙන් user settings අනුව automatic updates සිදුවේ.
+- Web/PWA: Service Worker update check සහ refresh prompt.
+
+වැදගත් සීමාවන්:
+- 4.1.0 යනු App Update සහ Live Update plugins අඩංගු පළමු native binary version එකයි. 4.0.3 සිට 4.1.0 වෙත native binary update එකක් අවශ්‍යය.
+- Android Play in-app updates sideload APK එකකට ක්‍රියා නොකරයි. Play Store internal testing track එකෙන් install කර පරීක්ෂා කරන්න.
+- iOS workflow එක දැනට unsigned Simulator build එකක් පමණි. Physical iPhone/TestFlight/App Store release සඳහා Apple Developer signing සහ App Store Connect setup අවශ්‍යය.
+- Live Update bundle එක HTML/CSS/JavaScript වැනි binary-compatible web assets සඳහා පමණි. Native plugins, permissions හෝ native code වෙනස් කළහොත් අලුත් platform binary release එකක් අවශ්‍යය.
+- Update package එක existing App එකම update කරයි. App ID, Android keystore සහ alias වෙනස් නොකරන්න.
+- Android versionCode එක package.json version එකෙන් derive කරයි. සෑම Play Store release එකකටම package.json version එක වැඩි කරන්න.
 
 SECURITY:
-- .jks file එක, passwords හෝ Base64 value එක GitHub repository එකට commit නොකරන්න.
-- GitHub Actions Secrets හතරේ නාම නිවැරදි බව තහවුරු කරන්න:
-  ANDROID_KEYSTORE_BASE64
-  ANDROID_KEYSTORE_PASSWORD
-  ANDROID_KEY_ALIAS
-  ANDROID_KEY_PASSWORD
-- Keystore එකේ වෙනම offline backup එකක් තබාගන්න.
-
-IMPORTANT MIGRATION:
-- දැනට install කර ඇති Android Debug APK එක නව Release Keystore එකෙන් sign කළ APK එකට සෘජුව update කළ නොහැක. පළමු වරට පමණක්, cloud sync තහවුරු කර local-only data backup/export කර, පැරණි app එක uninstall කර නව signed APK එක install කරන්න.
-- ඊළඟ Android APK releases එකම Keystore එකෙන් sign වන බැවින් Android package signature එක ගැළපේ.
-- Windows V4.0.1 installer එකට updater component එක නොතිබුණහොත් V4.0.2 EXE එක manually install කළ යුතු පළමු migration එක මෙයයි. V4.0.2 සිට පසුව නිකුත් කරන Windows releases auto-update පරීක්ෂා කරයි.
-- Windows Auto Update සඳහා GitHub Release එක published (draft නොවන) විය යුතුය.
-- macOS DMG දැනට manual update වේ. macOS automatic update සඳහා Developer ID code signing සහ notarization අවශ්‍ය වේ.
-- iOS physical-device/TestFlight/App Store release සඳහා වෙනම Apple Developer signing workflow එක අවශ්‍ය වේ.
+- .jks file, passwords, Supabase service_role key හෝ .env files GitHub repository එකට commit නොකරන්න.
+- දැනට ඇති Android release keystore එක සහ එහි offline backup එක ආරක්ෂා කරන්න.
+- Live Update bundle එක GitHub Release HTTPS URL එකෙන් download කර SHA-256 checksum එක පරීක්ෂා කරයි.

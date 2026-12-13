@@ -1,12 +1,15 @@
-const CACHE_NAME = 'siddhartha-information-system-v4-0-cross-platform-1';
+const CACHE_NAME = 'siddhartha-information-system-v4-1-0';
 const APP_FILES = [
   './', './index.html', './v2.css', './sis-v4.css', './app.js', './analytics.js', './v3.js', './sis-v4.js',
   './zip.js', './pptxgen.bundle.js', './logo.webp', './sis-logo.png', './cloud-config.js',
-  './online.js', './native-bridge.js', './manifest.webmanifest',
+  './online.js', './native-bridge.js', './sis-chat.js', './sis-export.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)));
+});
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));

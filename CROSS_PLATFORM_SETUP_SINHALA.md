@@ -124,36 +124,51 @@ Workflows `main` branch එකට අදාළ source වෙනස්කම් p
 5. SIS V4.0 business logic (Marks, Attendance, Student/Teacher records, Leave rules, approvals, reports) වෙනස් කර නැත. Platform wrapper සහ build configuration පමණක් එකතු කර ඇත.
 
 
-## 9. SIS V4.0.2 – Signed Android Builds සහ Windows Auto Update
+## 9. SIS 4.1.0 – Cross-Platform Update System
 
-මෙම Update System එක සඳහා GitHub Repository → Settings → Secrets and variables → Actions යටතේ පහත Repository Secrets හතර තිබිය යුතුය:
+SIS 4.1.0 update centre එක එකම installed application එක යාවත්කාලීන කිරීමට ක්‍රම කිහිපයක් භාවිතා කරයි. නව release එකක් සඳහා APK / installer / App Store package artifact එකක් build වීම සාමාන්‍යයි; එය දෙවන App එකක් නොව, එකම App ID සහ signing identity භාවිතයෙන් දැනට ඇති App එක replace/update කරයි. Supabase Cloud data සහ App local data uninstall නොකර update කළහොත් ආරක්ෂා වේ.
 
-- `ANDROID_KEYSTORE_BASE64` – `siddhartha-release.jks` file එකේ Base64 value එක.
-- `ANDROID_KEYSTORE_PASSWORD` – Keystore password එක.
-- `ANDROID_KEY_ALIAS` – `siddhartha-release`.
-- `ANDROID_KEY_PASSWORD` – Key password එක. Key generation අවස්ථාවේ key password එකට Enter භාවිත කළේ නම් Keystore password එකම යොදන්න.
+### Android
+- `@capawesome/capacitor-app-update` මඟින් Google Play In-App Updates API භාවිතා කරයි.
+- Optional updates සඳහා Flexible flow: update එක background එකේ download කර, download අවසන් වූ පසු user confirmation එකෙන් restart/install කරයි.
+- Critical updates සඳහා Play Store ඉඩදෙන විට Immediate flow භාවිතා කළ හැක.
+- `@capawesome/capacitor-live-update` මඟින් HTML/CSS/JavaScript web bundle එක GitHub Release එකෙන් SHA-256 checksum පරීක්ෂා කර download කරයි. Update එක ඊළඟ App restart එකේදී apply වේ.
+- Play Core in-app update ක්‍රමය Google Play හරහා install කළ App සඳහාය. Sideload APK එකක් Play Store in-app update එකෙන් update නොවේ. Sideload users හට එකම package ID සහ එකම release keystore එකෙන් signed APK එක ලබාදී Android installer හරහා update කළ යුතුය.
+- `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`siddhartha-release`) සහ `ANDROID_KEY_PASSWORD` Secrets ආරක්ෂා කර තබන්න. Keystore එක වෙනස් කළහොත් දැනට install කළ app එක update කිරීම අසාර්ථක විය හැක.
 
-කිසිදු `.jks` file එකක්, password එකක් හෝ Base64 secret එකක් Git repository එකට commit නොකරන්න.
+### Windows Desktop
+- `electron-updater` GitHub Releases පරීක්ෂා කර startup එකේදී auto-check කරයි.
+- Update එකක් තිබේ නම් background download කරයි; download අවසන් වූ විට `Restart and Install` තෝරා එකම installed SIS application එක update කළ හැක.
+- Settings → Update Center → `Check for Updates` මඟින් අතින් පරීක්ෂා කළ හැක.
+- GitHub Release එකට Windows NSIS installer සහ `latest.yml` updater metadata publish විය යුතුය.
 
-### Android Release Build
+### iOS (iPhone / iPad)
+- `@capawesome/capacitor-live-update` මඟින් binary-compatible HTML/CSS/JavaScript bundle updates ලබාගත හැක. ඒවා ඊළඟ App launch එකේ apply වේ.
+- Native iOS code, plugin, permission, app icon හෝ native configuration වෙනස්කම් සඳහා අලුත් signed iOS build එක App Store Connect / TestFlight වෙත upload කළ යුතුය.
+- iOS app එකට App Store update එක නිහඬව තමන් විසින් install කිරීමට අවසර නැත. Settings → Update Center මඟින් App Store listing එක විවෘත කළ හැක; automatic native app updates iOS App Store settings මත රඳා පවතී.
+- දැනට repository එකේ iOS Simulator workflow එක unsigned simulator artifact එකක් පමණක් build කරයි. Physical iPhone/TestFlight/App Store release සඳහා Apple Developer account, certificates, provisioning profile සහ signed Xcode archive අවශ්‍යය.
 
-`Build Signed Android APK and AAB` workflow එක `main` branch එකට push කිරීමෙන් හෝ Actions තුළින් manually run කිරීමෙන් signed APK සහ Play Store සඳහා AAB නිපදවයි. `ANDROID_VERSION_CODE` සඳහා GitHub `run_id` භාවිත කරයි. APK එක sideload update සඳහාත් AAB එක Play Console upload සඳහාත් යොදාගත හැක.
+### Web / PWA
+- Service Worker එක නව Web assets සොයා cache කරයි.
+- Update එක සූදානම් වූ විට user confirmation එකෙන් page refresh කර නව web version එක ලබාගත හැක.
+- PWA update එක native Android/iOS binary හෝ Windows desktop executable එක update නොකරයි.
 
-දැනට භාවිත කරන Debug APK එකේ certificate එක අලුත් Release Keystore එකට වෙනස් නම්, පළමු migration එකේදී app එක uninstall කර Release APK එක install කිරීමට සිදුවේ. Uninstall කිරීමට පෙර Cloud Sync සාර්ථක බව තහවුරු කර Local-only data export/backup කරගන්න. ඊළඟ Release APK සියල්ලම එකම Keystore එකෙන් sign වන නිසා compatible Android install එකක් ලෙස update කළ හැක. Android sideload APK එකක් Windows වගේ silent auto-update නොවේ; APK එක download කර user විසින් install කළ යුතුය.
+### Update සීමා සහ Data ආරක්ෂාව
+- Live Update යොදාගන්නේ දැනට install කර ඇති native binary සමඟ compatible වන web assets සඳහා පමණි. අලුත් native plugin එකක් හෝ native feature එකක් එකතු කළහොත් store/installer binary release එකක් අවශ්‍ය වේ.
+- Update apply කිරීමට පෙර unsaved form එකක් තිබේ නම් save කරන්න. Live Update bundle එක download කර `next bundle` ලෙස සකසන අතර mobile app එක close කර නැවත විවෘත කළ විට apply වේ.
+- App ID `lk.school.siddhartha.online` වෙනස් නොකරන්න. Android release keystore සහ alias එකත් වෙනස් නොකරන්න.
+- Google Play / App Store එකේ automatic updates user settings සහ store policy මත පාලනය වේ. App එකෙන් user approval නැතිව iOS app එක install කිරීම හෝ Android system installer bypass කිරීම කළ නොහැක.
+- GitHub Release එකට `SIS-WebBundle-vX.Y.Z.zip` සහ `sis-live-update.json` එකතු වේ. Manifest එකේ SHA-256 checksum එක download කළ bundle එක verify කිරීමට භාවිතා කරයි.
 
-### Windows Auto Update සහ Cross-Platform Release
+### නව Version එකක් Release කිරීම
+1. `package.json` සහ `package-lock.json` හි version එක වැඩි කරන්න (උදා: `4.1.0` → `4.1.1`).
+2. `npm install` ධාවනය කර `package-lock.json` update කරන්න.
+3. `npm run check` සහ `npm run build` සාර්ථක බව තහවුරු කරන්න.
+4. වෙනස්කම් `main` branch වෙත commit කර push කරන්න.
+5. Version එකට සමාන tag එකක් සාදන්න: `git tag v4.1.1` සහ `git push origin v4.1.1`.
+6. `Release SIS Cross-Platform Apps` workflow එක Windows/macOS installers, signed Android APK/AAB සහ Android/iOS Live Update bundle + manifest GitHub Release එකට publish කරයි.
+7. Android AAB එක Play Console වෙත upload කර review/testing සම්පූර්ණ කරන්න. iOS signed IPA/App Store release එක Apple Developer signing setup පසුව Xcode/App Store Connect හරහා කරන්න.
 
-Windows NSIS installer එක `electron-updater` හරහා GitHub Releases පරීක්ෂා කරයි. අලුත් version එකක් තිබේ නම් download කිරීමට සහ restart කර install කිරීමට user confirmation ලබාදෙයි. මෙම updater එක Windows packaged app සඳහා පමණක් සක්‍රියයි. macOS DMG එක දැනට manual update වේ; automatic macOS update සඳහා Developer ID signing සහ notarization අවශ්‍ය වේ.
+Android `versionCode` එක package version එකෙන් derive කරයි: `MAJOR * 10,000,000 + MINOR * 100,000 + PATCH * 1,000`. එබැවින් සෑම Play Store release එකකටම `package.json` version එක වැඩි කළ යුතුය. එකම version එක නැවත Play Store වෙත upload නොකරන්න.
 
-නව release එකක් සෑදීමට:
-
-1. `package.json` හි version එක `4.0.2` සිට `4.0.3` වැනි ඊළඟ version එකට වැඩි කරන්න.
-2. `npm install` කර `package-lock.json` update කරන්න.
-3. `npm run check` සහ `npm run build` සාර්ථක බව පරීක්ෂා කරන්න.
-4. වෙනස්කම් `main` වෙත commit/push කරන්න.
-5. එම version එකට සමාන tag එකක් push කරන්න: `git tag v4.0.3` සහ `git push origin v4.0.3`.
-6. `Release SIS Cross-Platform Apps` workflow එක Windows EXE, macOS DMG, signed Android APK/AAB සහ updater metadata GitHub Release එකට publish කරයි.
-
-V4.0.1 හෝ updater code නොමැති පෙර Windows installer එකකින් පළමු වරට V4.0.2 වෙත යාමට නව installer එක manually download කර install කරන්න. එම V4.0.2 installer එකෙන් පසුව නිකුත් කරන Windows releases සඳහා in-app auto-update ක්‍රියා කරයි.
-
-GitHub Release workflow එකට tag එක `package.json` version එකට ගැළපිය යුතුය. උදාහරණයක් ලෙස `package.json` version `4.0.3` නම් tag එක `v4.0.3` විය යුතුය.
+පළමු SIS 4.1.0 build එකට Live Update / App Update native plugins ඇතුළත් වේ. එබැවින් 4.0.3 සිට 4.1.0 වෙත පළමු migration එකට Android APK/Play Store update හෝ Windows installer / iOS Store update එකක් අවශ්‍ය වේ. එයින් පසු binary-compatible web updates Android/iOS වෙත Live Update මඟින් ලබාදිය හැක.
