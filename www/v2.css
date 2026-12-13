@@ -54,3 +54,14 @@
 .sis-stat:nth-child(3),.metric:nth-child(3),.classCard:nth-child(3),.subjectCard:nth-child(3){animation-delay:90ms}
 .sis-stat:nth-child(4),.metric:nth-child(4),.classCard:nth-child(4),.subjectCard:nth-child(4){animation-delay:135ms}
 @media(prefers-reduced-motion:reduce){.sis-hero,.sis-stat,.metric,.classCard,.subjectCard,.meetingCard{animation:none!important;transition:none!important}}
+
+/* SIS 4.2.0 readable presentation exports */
+.slideRowsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.slideRowsCol{display:grid;grid-template-rows:repeat(var(--rows,10),minmax(0,1fr));gap:3px;min-width:0}
+.slideRow{display:grid;grid-template-columns:minmax(72px,1.1fr) minmax(0,1.8fr);gap:5px;align-items:center;min-width:0}
+.slideRow>span{font-size:clamp(7px,.75vw,10px);line-height:1.15;overflow-wrap:anywhere;color:#314a68}
+.slideTrackList{display:flex;flex-direction:column;gap:2px;min-width:0}
+.slideTrack{height:6px;min-height:5px;position:relative;background:#e7edf5;border-radius:5px;overflow:hidden}
+.slideTrack i{display:block;height:100%;border-radius:5px}
+.slideTrack b{position:absolute;right:2px;top:-2px;font-size:7px;line-height:9px;color:#173b70;text-shadow:0 0 2px #fff}
+@media(max-width:760px){.slideRowsGrid{grid-template-columns:1fr}.slideRowsCol{grid-template-rows:none}.slideRow{grid-template-columns:110px minmax(0,1fr)}}
