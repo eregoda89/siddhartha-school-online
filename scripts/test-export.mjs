@@ -26,4 +26,4 @@ assert.ok(parts['xl/worksheets/sheet1.xml'].includes('Nimal &amp; Sons'));
 assert.ok(parts['xl/worksheets/sheet2.xml'].includes('Maths'));
 assert.ok(parts['xl/worksheets/sheet2.xml'].includes('85'));
 
-console.log('SIS 4.1.0 Excel workbook generation tests passed.');
+console.log('SIS 4.2.0 Excel workbook generation tests passed.');

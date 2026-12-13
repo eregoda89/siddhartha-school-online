@@ -46,4 +46,4 @@ assert.throws(() => sanitizeAttachment('script.exe', 'application/octet-stream',
 assert.throws(() => sanitizeAttachment('notes.pdf', 'image/png', 100), /does not match/);
 assert.throws(() => sanitizeAttachment('notes.pdf', 'application/pdf', 5 * 1024 * 1024 + 1), /5 MB/);
 
-console.log('SIS 4.1.0 chat authorization and validation tests passed.');
+console.log('SIS 4.2.0 chat authorization and validation tests passed.');
