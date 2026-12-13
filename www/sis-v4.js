@@ -258,6 +258,7 @@
     if (!id || !name) return alert('Admission Number and Student Name are required.');
     if (['__proto__','constructor','prototype'].includes(id)) return alert('This admission number is not valid.');
     if (group().students.some(s => String(s.id) === id)) return alert('This admission number already exists in the selected class.');
+    if (Object.entries(year().classes||{}).some(([className,data])=>className!==cls&&(data.students||[]).some(s=>String(s.id)===id))) return alert('This admission number already exists in another class.');
     const duplicateOtherClass = Object.entries(year().classes || {}).some(([className, classData]) => className !== cls && (classData.students || []).some(s => String(s.id) === id));
     if (duplicateOtherClass) return alert('This admission number is already used in another class for this academic year.');
     const customFields=sisReadCustomFieldInputs('students');
