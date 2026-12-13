@@ -7,6 +7,7 @@ const context = { window: {}, console };
 vm.runInNewContext(source, context, { filename: 'www/sis-export.js' });
 const core = context.window.SISExportCore;
 assert.ok(core, 'Export core should be exposed for deterministic tests.');
+assert.ok(context.window.SISExport, 'Export API should load without the application render function.');
 
 assert.equal(core.xmlEscape("&<>\"'"), '&amp;&lt;&gt;&quot;&apos;');
 assert.equal(core.columnName(0), 'A');

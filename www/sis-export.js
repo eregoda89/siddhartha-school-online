@@ -189,17 +189,23 @@
     main.insertAdjacentElement('afterbegin', header);
     main.insertAdjacentHTML('afterbegin', toolbarHtml());
   }
-  const baseRender = render;
-  render = function () {
-    if (root.SISChat && typeof page !== 'undefined') root.SISChat.stopIfNotChat(page);
-    baseRender();
-    if (!root.user) return;
-    if (typeof page !== 'undefined' && page === 'chat' && root.SISChat) root.SISChat.mount();
-    attach();
-  };
+  // Keep this module independent from the app's private render function.
+  // The main content node is observed so the export toolbar is restored after
+  // navigation without coupling this file to app.js or the SIS render wrapper.
   root.SISExportCore = { xmlEscape, columnName, safeSheetName, buildWorkbookParts };
   root.SISExport = {
     xmlEscape, columnName, safeSheetName, buildWorkbookParts,
-    collectSheets, exportCurrent, exportChat, setOrientation, printCurrent
+    collectSheets, exportCurrent, exportChat, setOrientation, printCurrent, attach
   };
+
+  let mainObserver = null;
+  function observeMain() {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const main = document.getElementById('main');
+    if (!main || mainObserver) return;
+    mainObserver = new MutationObserver(() => attach());
+    mainObserver.observe(main, { childList: true, subtree: true });
+    attach();
+  }
+  observeMain();
 })(window);
