@@ -203,6 +203,7 @@ Deno.serve(async (req) => {
         service.from('sis_chat_reads').select('*').limit(10000)
       ]);
       for(const result of [stateResult,leaveResult,settingsResult,holidayResult,profilesResult,chatResult,readsResult])if(result.error)throw result.error;
+      if(!stateResult.data)throw new Error('School state record is missing.');
       const snapshot={
         format:'SIS_BACKUP_V1',
         created_at:new Date().toISOString(),
