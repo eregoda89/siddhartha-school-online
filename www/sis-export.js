@@ -4,7 +4,7 @@
   const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const xmlEscape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
   function columnName(index) { let value=''; for(index++;index;index=Math.floor((index-1)/26)) value=String.fromCharCode(65+(index-1)%26)+value; return value; }
-  function safeSheetName(value,used=new Set()) { const base=String(value||'Report').replace(/[\[\]:*?/\\]/g,'_').trim().slice(0,31)||'Report';let name=base,counter=2;while(used.has(name.toLowerCase())){const suffix=' '+counter++;name=base.slice(0,31-suffix.length)+suffix;}used.add(name.toLowerCase());return name; }
+  function safeSheetName(value,used=new Set()) { const base=String(value||'Report').replace(/[\[\]:*?\/\\]/g,'_').trim().slice(0,31)||'Report';let name=base,counter=2;while(used.has(name.toLowerCase())){const suffix=' '+counter++;name=base.slice(0,31-suffix.length)+suffix;}used.add(name.toLowerCase());return name; }
   function buildWorkbookParts(sheets) {
     if(!Array.isArray(sheets)||!sheets.length)throw new Error('There is no report data to export.');
     const used=new Set(),clean=sheets.map((sheet,index)=>({name:safeSheetName(sheet.name||'Report '+(index+1),used),rows:Array.isArray(sheet.rows)?sheet.rows:[]}));

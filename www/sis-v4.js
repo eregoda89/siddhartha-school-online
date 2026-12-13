@@ -86,7 +86,7 @@
   };
   function sisNotificationsPage(){
     const unread=sisNotifications.filter(x=>!x.read_at).length;
-    const rows=sisNotifications.map(n=>[sisDateLabel(String(n.created_at||'').slice(0,10)),sisEsc(n.title),sisEsc(n.body),n.read_at?'Read':'Unread',n.read_at?'—':'<button class="secondary" onclick="sisMarkNotificationRead(\\''+n.id+'\\')">Mark read</button>']);
+    const rows=sisNotifications.map(n=>[sisDateLabel(String(n.created_at||'').slice(0,10)),sisEsc(n.title),sisEsc(n.body),n.read_at?'Read':'Unread',n.read_at?'—':'<button class="secondary" onclick="sisMarkNotificationRead(\''+n.id+'\')">Mark read</button>']);
     return '<section class="panel"><div class="sectionHead"><div><h2>Notifications</h2><p>'+unread+' unread · leave requests and decisions</p></div><div class="tools"><button class="secondary" onclick="sisRefreshNotifications()">Refresh</button><button onclick="sisMarkAllNotificationsRead()">Mark all read</button></div></div>'+(rows.length?table(['Date','Notification','Details','Status','Action'],rows):'<p class="muted">No notifications yet.</p>')+'</section>';
   }
 
@@ -259,12 +259,14 @@
     if (group().students.some(s => String(s.id) === id)) return alert('This admission number already exists in the selected class.');
     const duplicateOtherClass = Object.entries(year().classes || {}).some(([className, classData]) => className !== cls && (classData.students || []).some(s => String(s.id) === id));
     if (duplicateOtherClass) return alert('This admission number is already used in another class for this academic year.');
+    const customFields=sisReadCustomFieldInputs('students');
+    for(const field of sisCustomFieldDefs('students'))if(field.required&&!String(customFields[field.key]??'').trim())return alert('Please enter the required field: '+field.label);
     group().students.push({
       id, name, dob: $('sisStudentDob').value || '', gender: $('sisStudentGender').value || '',
       parentName: $('sisParentName').value.trim(), studentPhone: $('sisStudentPhone').value.trim(),
       parentPhone: $('sisParentPhone').value.trim(), secondaryContact: $('sisSecondaryContact').value.trim(),
       whatsappNumber: $('sisWhatsAppNumber').value.trim(), address: $('sisStudentAddress').value.trim(),
-      parentEmail: $('sisParentEmail').value.trim(), customFields: sisReadCustomFieldInputs('students')
+      parentEmail: $('sisParentEmail').value.trim(), customFields
     });
     save(); render();
   };
@@ -638,7 +640,7 @@
     sisAddNavigation();
     if(!sisAutoBackupStarted&&sisManager()&&window.SISBackup){sisAutoBackupStarted=true;window.SISBackup.autoBackup().catch(error=>console.warn(error));}
     if(!sisNotificationsLoaded&&!sisNotificationsLoading)sisLoadNotifications().then(()=>{if(user)render();});
-    if(!sisNotificationTimer)sisNotificationTimer=window.setInterval(()=>{if(user)sisLoadNotifications().then(()=>{if(page==='notifications')render();});},60000);
+    if(!sisNotificationTimer)sisNotificationTimer=window.setInterval(()=>{if(user)sisLoadNotifications().then(()=>{render();});},60000);
     if (page === 'backup') { $('main').innerHTML = sisTopBar() + (window.SISBackup ? window.SISBackup.render() : '<section class="panel"><p>Backup module unavailable.</p></section>'); document.body.dataset.page='backup'; if(window.SISBackup)window.SISBackup.mount(); return; }
     if (page === 'users') {
       $('main').innerHTML = sisTopBar() + sisUsersPage();
