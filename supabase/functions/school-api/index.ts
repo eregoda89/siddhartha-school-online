@@ -183,6 +183,104 @@ Deno.serve(async (req) => {
     });
 
     
+    
+    if (action === 'backup-create') {
+      if(!isManager)return json({error:'Only Principal or Admin can create school backups.'},403);
+      if(body?.automatic){
+        const since=new Date(Date.now()-24*60*60*1000).toISOString();
+        const {data:recent,error:recentError}=await service.from('sis_backup_history').select('id,created_at,file_size_bytes,format_version')
+          .eq('created_by',authData.user.id).gte('created_at',since).order('created_at',{ascending:false}).limit(1);
+        if(recentError)throw recentError;
+        if(recent?.length)return json({backup:recent[0],alreadyCreatedToday:true});
+      }
+      const [stateResult,leaveResult,settingsResult,holidayResult,profilesResult,chatResult,readsResult]=await Promise.all([
+        service.from('school_state').select('data,revision').eq('id','main').single(),
+        service.from('leave_applications').select('*').order('created_at',{ascending:true}).limit(10000),
+        service.from('school_leave_settings').select('*').eq('id','main').maybeSingle(),
+        service.from('school_holidays').select('*').order('holiday_date').limit(2000),
+        service.from('school_profiles').select('*').order('username').limit(2000),
+        service.from('sis_chat_messages').select('*').order('created_at',{ascending:true}).limit(10000),
+        service.from('sis_chat_reads').select('*').limit(10000)
+      ]);
+      for(const result of [stateResult,leaveResult,settingsResult,holidayResult,profilesResult,chatResult,readsResult])if(result.error)throw result.error;
+      const snapshot={
+        format:'SIS_BACKUP_V1',
+        created_at:new Date().toISOString(),
+        created_by:{id:authData.user.id,username:profileRow.username,full_name:profileRow.full_name||profileRow.username},
+        school_state:{data:stateResult.data.data,revision:stateResult.data.revision},
+        leave_applications:leaveResult.data||[],
+        leave_settings:settingsResult.data||null,
+        school_holidays:holidayResult.data||[],
+        staff_profiles:(profilesResult.data||[]).map((x:any)=>profileView(x)),
+        chat_messages:chatResult.data||[],
+        chat_reads:readsResult.data||[]
+      };
+      const bytes=new TextEncoder().encode(JSON.stringify(snapshot));
+      if(bytes.byteLength>25*1024*1024)return json({error:'This school backup exceeds the 25 MB storage limit. Create an archive or contact the system administrator.'},413);
+      const storagePath=authData.user.id+'/'+Date.now()+'.json';
+      const {error:uploadError}=await service.storage.from('sis-school-backups').upload(storagePath,bytes,{contentType:'application/json',upsert:false});
+      if(uploadError)throw uploadError;
+      const {data:backup,error:historyError}=await service.from('sis_backup_history').insert({
+        storage_path:storagePath,created_by:authData.user.id,file_size_bytes:bytes.byteLength,format_version:'SIS_BACKUP_V1'
+      }).select('id,created_at,file_size_bytes,format_version').single();
+      if(historyError)throw historyError;
+      return json({backup});
+    }
+    if (action === 'backup-list') {
+      if(!isManager)return json({error:'Only Principal or Admin can view school backups.'},403);
+      const {data,error}=await service.from('sis_backup_history').select('id,created_at,file_size_bytes,format_version').order('created_at',{ascending:false}).limit(30);
+      if(error)throw error;
+      return json({backups:data||[]});
+    }
+    if (action === 'backup-download') {
+      if(!isManager)return json({error:'Only Principal or Admin can download school backups.'},403);
+      const id=String(body?.id||'');if(!id)return json({error:'Backup ID is required.'},400);
+      const {data:backup,error}=await service.from('sis_backup_history').select('storage_path').eq('id',id).maybeSingle();
+      if(error)throw error;if(!backup)return json({error:'Backup not found.'},404);
+      const {data,error:signedError}=await service.storage.from('sis-school-backups').createSignedUrl(backup.storage_path,300);
+      if(signedError)throw signedError;
+      return json({signedUrl:data.signedUrl});
+    }
+    if (action === 'backup-restore') {
+      if(!isManager)return json({error:'Only Principal or Admin can restore school backups.'},403);
+      const id=String(body?.id||'');if(!id)return json({error:'Backup ID is required.'},400);
+      const {data:backup,error:backupError}=await service.from('sis_backup_history').select('storage_path').eq('id',id).maybeSingle();
+      if(backupError)throw backupError;if(!backup)return json({error:'Backup not found.'},404);
+      const {data:file,error:downloadError}=await service.storage.from('sis-school-backups').download(backup.storage_path);
+      if(downloadError)throw downloadError;
+      let snapshot:any;
+      try{snapshot=JSON.parse(await file.text());}catch{return json({error:'The selected backup file is not valid JSON.'},400);}
+      if(snapshot?.format!=='SIS_BACKUP_V1'||!snapshot?.school_state?.data?.years||typeof snapshot.school_state.data.years!=='object'){
+        return json({error:'The selected file is not a supported SIS backup.'},400);
+      }
+      if(Array.isArray(snapshot.leave_applications)&&snapshot.leave_applications.length){
+        const {error}=await service.from('leave_applications').upsert(snapshot.leave_applications,{onConflict:'id'});if(error)throw error;
+      }
+      if(snapshot.leave_settings){
+        const {error}=await service.from('school_leave_settings').upsert(snapshot.leave_settings,{onConflict:'id'});if(error)throw error;
+      }
+      if(Array.isArray(snapshot.school_holidays)&&snapshot.school_holidays.length){
+        const {error}=await service.from('school_holidays').upsert(snapshot.school_holidays,{onConflict:'holiday_date'});if(error)throw error;
+      }
+      if(Array.isArray(snapshot.chat_messages)&&snapshot.chat_messages.length){
+        const {error}=await service.from('sis_chat_messages').upsert(snapshot.chat_messages,{onConflict:'id'});if(error)throw error;
+      }
+      if(Array.isArray(snapshot.chat_reads)&&snapshot.chat_reads.length){
+        const {error}=await service.from('sis_chat_reads').upsert(snapshot.chat_reads,{onConflict:'user_id,group_key'});if(error)throw error;
+      }
+      const schoolData=structuredClone(snapshot.school_state.data);
+      schoolData.users=[];
+      const {data:current,error:currentError}=await service.from('school_state').select('revision').eq('id','main').single();
+      if(currentError)throw currentError;
+      const revision=Number(current.revision)+1;
+      const {data:updated,error:updateError}=await service.from('school_state').update({data:schoolData,revision,updated_at:new Date().toISOString()})
+        .eq('id','main').eq('revision',current.revision).select('revision').maybeSingle();
+      if(updateError)throw updateError;
+      if(!updated)return json({error:'School data changed during restore. Refresh and retry.'},409);
+      await service.from('school_events').insert({revision,updated_by:authData.user.id});
+      return json({ok:true,revision,restored:{academicData:true,leaveApplications:(snapshot.leave_applications||[]).length,holidays:(snapshot.school_holidays||[]).length,chatMessages:(snapshot.chat_messages||[]).length,accountsPreserved:true}});
+    }
+
     if (action === 'notifications-list') {
       const {data,error}=await service.from('sis_notifications').select('id,title,body,kind,related_id,read_at,created_at')
         .eq('recipient_id',authData.user.id).order('created_at',{ascending:false}).limit(100);

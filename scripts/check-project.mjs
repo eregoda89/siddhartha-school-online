@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = [
   'www/index.html', 'www/manifest.webmanifest', 'www/service-worker.js',
   'www/cloud-config.js', 'www/app.js', 'www/online.js', 'www/v3.js',
-  'www/sis-v4.js', 'www/sis-v4.css', 'www/sis-chat.js', 'www/sis-export.js', 'www/native-bridge.js', 'www/icons/app-icon-1024.png',
+  'www/sis-v4.js', 'www/sis-v4.css', 'www/sis-chat.js', 'www/sis-backup.js', 'www/sis-export.js', 'www/native-bridge.js', 'www/icons/app-icon-1024.png',
   'src/native-bridge.js', 'supabase/migrations/001_online_school.sql',
   'supabase/migrations/002_sis_v4.sql', 'supabase/migrations/003_sis_410_chat.sql', 'supabase/migrations/004_sis_420_notifications_backups.sql', 'supabase/functions/school-api/index.ts',
   'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/test-export.mjs', 'scripts/test-chat.mjs', 'scripts/create-macos-icon.sh',
@@ -53,7 +53,7 @@ if (failed.length) {
 
 const syntaxFiles = [
   'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/configure-android-signing.mjs', 'www/app.js', 'www/analytics.js',
-  'www/online.js', 'www/v3.js', 'www/sis-v4.js', 'www/sis-chat.js', 'www/sis-export.js', 'www/service-worker.js'
+  'www/online.js', 'www/v3.js', 'www/sis-v4.js', 'www/sis-chat.js', 'www/sis-backup.js', 'www/sis-export.js', 'www/service-worker.js'
 ];
 for (const file of syntaxFiles) {
   const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
