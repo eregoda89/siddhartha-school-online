@@ -27,7 +27,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Verify Supabase Edge Function types
-        run: deno check supabase/functions/school-api/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/school-api/index.ts
       - name: Run project, export, chat and backup tests
         run: npm run check
       - name: Build native bridge
