@@ -7,7 +7,7 @@
 
   const sisManager = () => !!user && ['admin', 'principal'].includes(user.role);
   const sisPrincipal = () => !!user && user.role === 'principal';
-  const sisCanEditClass = () => !!user && (user.role === 'admin' || (user.role === 'class_teacher' && (user.classes || []).includes(cls)));
+  const sisCanEditClass = () => !!user && (['admin','principal'].includes(user.role) || (user.role === 'class_teacher' && (user.classes || []).includes(cls)));
   const sisEsc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const sisDateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString() : '—';
   const sisRoleLabel = role => ({ admin:'Administrator', principal:'Principal', class_teacher:'Class Teacher', teacher:'Teacher', assistant:'Assistant' }[role] || role || '—');
