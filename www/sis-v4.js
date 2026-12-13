@@ -668,6 +668,7 @@
     for(const t of [1,2,3]){const start=$('sisTermStart'+t)?.value||'',end=$('sisTermEnd'+t)?.value||'';if(!start||!end||end<start)return alert('Enter valid start and end dates for all three terms.');ranges[t]={start,end};}
     const ordered=[ranges[1],ranges[2],ranges[3]].sort((a,b)=>a.start.localeCompare(b.start));
     if(ordered[0].end>=ordered[1].start||ordered[1].end>=ordered[2].start)return alert('Term date ranges must not overlap.');
+    const oldRanges=year().termDates||{};for(const t of [1,2,3]){if(classes.some(className=>locked(group(className),t))&&(oldRanges[t]?.start!==ranges[t].start||oldRanges[t]?.end!==ranges[t].end))return alert('Term '+t+' is locked for one or more classes. Unlock it before changing its official dates.');}
     year().termDates=ranges;save();render();alert('Academic term dates saved.');
   };
 

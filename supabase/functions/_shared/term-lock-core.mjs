@@ -25,14 +25,15 @@ function termNotes(notes, term) {
  * belonging to a term that was already locked in the persisted school state.
  * Returns null when the save is safe.
  */
-export function lockedTermEditError(currentClass, nextClass, termDates, className) {
+export function lockedTermEditError(currentClass, nextClass, currentTermDates, nextTermDates, className) {
   for (const term of [1, 2, 3]) {
     if (currentClass?.locks?.[term] !== true) continue;
     const label = 'Term ' + term + ' for ' + className + ' is locked. Unlock the term before changing its records.';
     if (!nextClass) return label;
     if (!same(currentClass.marks?.[term] || {}, nextClass.marks?.[term] || {})) return label;
+    if (!same(currentTermDates?.[term] || currentTermDates?.[String(term)], nextTermDates?.[term] || nextTermDates?.[String(term)])) return label;
 
-    const range = termDates?.[term] || termDates?.[String(term)];
+    const range = currentTermDates?.[term] || currentTermDates?.[String(term)];
     if (range?.start && range?.end) {
       const oldDaily = currentClass.attendance || {};
       const newDaily = nextClass.attendance || {};

@@ -3,7 +3,7 @@
   'use strict';
   const state = {
     groups: [], selected: { groupType: 'school', className: null },
-    messages: [], searchMode: false, active: false, timer: null, busy: false, error: '', health: null
+    messages: [], searchMode: false, active: false, timer: null, busy: false, error: '', health: null, healthUserId: null
   };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -229,7 +229,9 @@
     } catch (error) { alert('Could not delete message: ' + friendlyError(error)); }
   }
   function mount() {
-    if (state.active) return;
+    const id=currentUser()?.id||null;
+    if(state.healthUserId!==id){state.health=null;state.healthUserId=id;state.error='';}
+    if (state.active) { refresh(true); return; }
     state.active = true;
     refresh(true);
     state.timer = window.setInterval(() => {

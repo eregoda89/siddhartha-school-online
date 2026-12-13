@@ -495,7 +495,7 @@ Deno.serve(async (req) => {
         const oldClasses = oldYear?.classes || {};
         const newClasses = newYear?.classes || {};
         for (const [className, oldClass] of Object.entries(oldClasses)) {
-          const lockedEdit = lockedTermEditError(oldClass as any, newClasses[className] as any, oldYear?.termDates || {}, String(className));
+          const lockedEdit = lockedTermEditError(oldClass as any, newClasses[className] as any, oldYear?.termDates || {}, newYear?.termDates || {}, String(className));
           if (lockedEdit) return json({ error: lockedEdit }, 423);
         }
       }
