@@ -16,7 +16,7 @@ for(const subject of ['Economics','Business Studies','Accounts','IT','Geography'
 assert.ok(app.includes("Close Term '+term+' for ALL classes"),'School-wide term lock must be present.');
 assert.ok(sis.includes('window.sisUnlockTerm'),'Reasoned term unlock control must be present.');
 assert.ok(sis.includes('Term Lock / Unlock History'),'Term lock history must be displayed.');
-assert.ok(sis.includes('sisCustomFieldEditor(\\'students\\')')||sis.includes("sisCustomFieldEditor('students')"),'Student custom fields must be connected to the form.');
+assert.ok(sis.includes("sisCustomFieldEditor('students')"),'Student custom fields must be connected to the form.');
 assert.ok(sis.includes("sisCustomFieldEditor('teachers')"),'Teacher custom fields must be connected to the register.');
 assert.ok(attendance.includes('termAttendanceSummary'),'Term attendance calculation must be present.');
 assert.ok(attendance.includes('if(changed)save();'),'Term attendance must auto-save to student profiles.');
