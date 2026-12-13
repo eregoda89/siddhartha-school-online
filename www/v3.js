@@ -100,7 +100,7 @@ schoolDashboard=function(){
     locked(g,term)?'<span class="status lock">Locked</span>':'<span class="status">Open</span>',
     btn('View report',"jumpClass('"+c+"','report')",'secondary')
   ]);
-  return hero('විදුහල්පති Dashboard · Principal Overview',\`\${db.year} · Term \${term} · School-wide academic and attendance summary\`,'PRINCIPAL VIEW')+
+  return hero('විදුහල්පති Dashboard · Principal Overview',String(db.year)+' · Term '+term+' · School-wide academic and attendance summary','PRINCIPAL VIEW')+
     '<section class="principalOverview">'+
     '<div class="metricgrid principalKpis">'+
       metric('මුළු සිසුන් · Students',students,'සියලු ශ්‍රේණි සහ පන්ති')+
