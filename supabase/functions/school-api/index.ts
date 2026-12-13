@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { lockedTermEditError } from '../_shared/term-lock-core.mjs';
 import { normalizeChatGroup, canAccessChatGroup, canManageChatGroup, validateChatMessage, sanitizeAttachment, ALLOWED_CLASSES as CHAT_ALLOWED_CLASSES } from '../_shared/chat-core.mjs';
 
 const ALLOWED_CLASSES = [
@@ -182,8 +183,36 @@ Deno.serve(async (req) => {
       created_at: row.created_at,
     });
 
-    
-    
+
+    if (action === 'chat-health') {
+      const [messagesResult, readsResult, bucketResult] = await Promise.all([
+        service.from('sis_chat_messages').select('id').limit(1),
+        service.from('sis_chat_reads').select('id').limit(1),
+        service.storage.getBucket('sis-chat-attachments'),
+      ]);
+      const staffRole = ['admin','principal','class_teacher','teacher','assistant'].includes(profileRow.role);
+      const checks = {
+        activeStaff: profileRow.active === true && staffRole,
+        messagesTable: !messagesResult.error,
+        readReceiptsTable: !readsResult.error,
+        attachmentsBucket: !bucketResult.error && !!bucketResult.data,
+      };
+      const hints = [];
+      if (!checks.messagesTable || !checks.readReceiptsTable) hints.push('Run supabase/migrations/003_sis_410_chat.sql in the Supabase SQL Editor.');
+      if (!checks.attachmentsBucket) hints.push('The private sis-chat-attachments Storage bucket is missing. Apply migration 003.');
+      if (!checks.activeStaff) hints.push('Sign in with an active staff account and check its staff role.');
+      return json({
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        details: {
+          messagesTable: messagesResult.error?.message || null,
+          readReceiptsTable: readsResult.error?.message || null,
+          attachmentsBucket: bucketResult.error?.message || null,
+        },
+        hint: hints.join(' ') || 'Chat backend is ready.',
+      });
+    }
+
     if (action === 'backup-create') {
       if(!isManager)return json({error:'Only Principal or Admin can create school backups.'},403);
       if(body?.automatic){
@@ -457,6 +486,17 @@ Deno.serve(async (req) => {
       if (readError) throw readError;
       if (Number(current.revision) !== expectedRevision) {
         return json({ error: 'The school data changed on another device. Download a backup if needed, then refresh from the server before editing again.', revision: current.revision }, 409);
+      }
+
+      for (const [yearKey, oldYearValue] of Object.entries((current.data as any)?.years || {})) {
+        const oldYear: any = oldYearValue;
+        const newYear: any = (incoming.years as any)?.[yearKey];
+        const oldClasses = oldYear?.classes || {};
+        const newClasses = newYear?.classes || {};
+        for (const [className, oldClass] of Object.entries(oldClasses)) {
+          const lockedEdit = lockedTermEditError(oldClass as any, newClasses[className] as any, oldYear?.termDates || {}, String(className));
+          if (lockedEdit) return json({ error: lockedEdit }, 423);
+        }
       }
 
       let nextData: any;
