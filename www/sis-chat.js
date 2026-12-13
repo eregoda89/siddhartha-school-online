@@ -130,9 +130,11 @@
     state.busy = true;
     state.error = '';
     try {
-      const health = await invoke({ action: 'chat-health' });
-      state.health = health;
-      if (!health.ok) {
+      if (!state.health || !quiet) {
+        const health = await invoke({ action: 'chat-health' });
+        state.health = health;
+      }
+      if (!state.health?.ok) {
         state.groups = [];
         state.messages = [];
         state.error = health.hint || 'Staff Chat setup is incomplete.';

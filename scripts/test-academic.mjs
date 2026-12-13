@@ -28,6 +28,7 @@ const accountUI=read('www/sis-v4.js');
 const online=read('www/online.js');
 const dashboard=read('www/v3.js');
 const chatUI=read('www/sis-chat.js');
+const exporter=read('www/sis-export.js');
 const chatAPI=read('supabase/functions/school-api/index.ts');
 const pkg=JSON.parse(read('package.json'));
 
@@ -43,6 +44,7 @@ assert.ok(chatUI.includes("action: 'chat-health'"),'Staff Chat must run a backen
 assert.ok(chatAPI.includes("action === 'chat-health'"),'School API must expose the Staff Chat health check.');
 assert.ok(chatAPI.includes('lockedTermEditError'),'The server must reject edits to locked term records.');
 assert.equal(pkg.version,'4.2.1','Patch version must be 4.2.1.');
+assert.ok(exporter.includes('Siddhartha Information System · 4.2.1'),'Printed documents must display the current SIS version.');
 
 const lockedClass={
   locks:{1:true},
