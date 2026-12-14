@@ -75,13 +75,13 @@
     const weekBars = recentWeeks.length ? recentWeeks.map(x=>'<div class="sis-week-row"><div><b>'+esc(x.weekStart)+'</b><small>'+x.present+' පැමිණි · '+x.absent+' නොපැමිණි</small></div><div class="sis-week-track"><i style="width:'+Math.max(0,Math.min(100,Number(x.rate)||0))+'%"></i></div><strong>'+(x.rate == null ? '—' : x.rate.toFixed(1)+'%')+'</strong></div>').join('') : '<p class="muted">තවම සතිපතා පැමිණීමේ දත්ත ඇතුළත් කර නැත.</p>';
     const subjectAgg = new Map();
     for (const x of classRows) for (const s of x.summary.ss) {
-      const item = subjectAgg.get(s.s) || {selected:0,fail:0,avgSum:0,avgN:0};
-      item.selected += s.selected; item.fail += s.fail;
+      const item = subjectAgg.get(s.s) || {selected:0,att:0,fail:0,avgSum:0,avgN:0};
+      item.selected += s.selected; item.att += s.att; item.fail += s.fail;
       if (s.avg != null) { item.avgSum += s.avg * s.att; item.avgN += s.att; }
       subjectAgg.set(s.s,item);
     }
     const subjectRows = Array.from(subjectAgg.entries()).sort((a,b)=>a[0].localeCompare(b[0])).map(([name,x])=>[
-      esc(name),x.selected,x.fail,x.selected ? ((x.selected-x.fail)*100/x.selected).toFixed(1)+'%' : '—',x.avgN ? (x.avgSum/x.avgN).toFixed(1) : '—'
+      esc(name),x.selected,x.fail,x.att ? ((x.att-x.fail)*100/x.att).toFixed(1)+'%' : '—',x.avgN ? (x.avgSum/x.avgN).toFixed(1) : '—'
     ]);
     return '<section class="sis-analytics-hero"><div><small>SIDDHARTHA · SCHOOL INTELLIGENCE</small><h2>විදුහල්පති Dashboard</h2><p>'+esc(db.year)+' අධ්‍යයන වර්ෂය · Term '+term+' · සමස්ත පාසල් දත්ත</p></div><div class="sis-analytics-hero-actions"><button class="secondary" onclick="SISExport.printCurrent()">Print / PDF</button><button onclick="go(\'schoolAnalytics\')">Advanced Search & Analytics</button></div></section>'+
       '<div class="sis-analytics-stats">'+

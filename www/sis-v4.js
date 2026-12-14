@@ -740,6 +740,7 @@
       }
       $('main').innerHTML = sisTopBar() + sisPages[page]();
       document.body.dataset.page = page;
+      if (page === 'schoolAnalytics' && window.SISAnalytics) window.SISAnalytics.refreshSearch();
       if (page === 'leaveApply') sisUpdateLeavePreview();
       if (page === 'chat' && window.SISChat) window.SISChat.mount();
     }
