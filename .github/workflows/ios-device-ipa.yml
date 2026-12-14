@@ -1,0 +1,83 @@
+name: Build SIS iOS Device IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'www/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'scripts/**'
+      - '.github/workflows/ios-device-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios-ipa:
+    name: Build unsigned iOS device IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check SIS project
+        run: npm run check
+
+      - name: Build native bridge
+        run: npm run build
+
+      - name: Generate iOS project
+        run: npx cap add ios
+
+      - name: Apply Siddhartha app icon
+        run: bash scripts/apply-ios-icons.sh
+
+      - name: Sync iOS project
+        run: npx cap sync ios
+
+      - name: Build for physical iOS devices (unsigned)
+        run: >-
+          xcodebuild
+          -workspace ios/App/App.xcworkspace
+          -scheme App
+          -sdk iphoneos
+          -configuration Release
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build/ios-device-derived
+          CODE_SIGNING_ALLOWED=NO
+          CODE_SIGNING_REQUIRED=NO
+          build
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          APP_PATH="build/ios-device-derived/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          mkdir -p build/ipa/Payload
+          ditto "$APP_PATH" build/ipa/Payload/App.app
+          (cd build/ipa && /usr/bin/zip -qry ../SIS-iOS-Unsigned.ipa Payload)
+          test -s build/SIS-iOS-Unsigned.ipa
+          shasum -a 256 build/SIS-iOS-Unsigned.ipa | tee build/SIS-iOS-Unsigned.ipa.sha256
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIS-iOS-Unsigned-IPA
+          path: |
+            build/SIS-iOS-Unsigned.ipa
+            build/SIS-iOS-Unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
