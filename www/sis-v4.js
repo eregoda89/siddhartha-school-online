@@ -102,10 +102,11 @@
       ['teacherInfo', 'Teacher Information'],
       ['chat', 'Staff Chat'],
     ];
-    if (['teacher','class_teacher','assistant'].includes(user.role)) {
+    if (['teacher','class_teacher','assistant'].includes(user.role) || user.staffCategory === 'non_academic') {
       items.push(['leaveApply', 'Leave Application'], ['myLeave', 'My Leave History']);
     }
     if (sisManager()) {
+      items.push(['schoolAnalytics', 'School Analytics & Search']);
       items.push(['leaveApprovals', 'Leave Approval'], ['leaveReports', 'Leave Reports'], ['leaveSettings', 'Leave Settings'], ['academicSettings','Academic Calendar'], ['backup','Backup Center']);
       if (!admin()) items.push(['users', 'Accounts'], ['teacherBulk', 'Bulk Staff Upload']);
     }
@@ -122,7 +123,7 @@
 
   function sisCaptureAccountDraft(){
     if(page!=='users'||!$('sisAccountForm'))return null;
-    const ids=['newuser','newpass','newfull','newstaff','role','newdesignation','newphone','newemail','newsubjects','newaddress'];
+    const ids=['newuser','newpass','newfull','newstaff','role','newstaffcategory','newdesignation','newphone','newemail','newsubjects','newaddress'];
     const values={};ids.forEach(id=>{const el=$(id);if(el)values[id]=el.value;});
     const classes=[...document.querySelectorAll('#sisAccountForm .assign:checked')].map(el=>el.value);
     const activeId=document.activeElement?.id||'';
@@ -163,28 +164,14 @@
   }
 
   function sisDashboardPage() {
-    const allStudents = classes.reduce((total, className) => total + (year().classes[className]?.students?.length || 0), 0);
-    const staff = (db.users || []).filter(u => ['principal','teacher','class_teacher','assistant'].includes(u.role));
-    const pending = sisLeaveApplications.filter(x => x.status === 'pending').length;
-    const cards = [
-      sisStat('Students', allStudents, 'Across all classes', '🎓'),
-      sisStat('Staff Accounts', staff.length, 'Teachers and management', '👥'),
-      sisStat('Classes', classes.length, 'Available classes', '🏫'),
-      sisStat('Pending Leave', pending, 'Awaiting Principal approval', '🗓️')
-    ].join('');
-    return `<section class="sis-hero"><div><span class="sis-kicker">SCHOOL MANAGEMENT PLATFORM</span><h2>Siddhartha Information System</h2><p>Academic records, student information, staff details and leave management in one place.</p></div><img src="./sis-logo.png" alt="School crest"></section>
-      <div class="sis-stats">${cards}</div>
-      <section class="panel"><h3>Quick Access</h3><div class="sis-quick-grid">
-        <button onclick="go('marks')">📊 Marks & Exams</button><button onclick="go('studentInfo')">🎓 Student Information</button><button onclick="go('teacherInfo')">👥 Teacher Information</button><button onclick="go('attendance')">📅 Attendance</button>
-        ${sisManager() ? '<button onclick="go(\'leaveApprovals\')">📝 Leave Approval</button><button onclick="go(\'leaveReports\')">📄 Leave Reports</button>' : '<button onclick="go(\'leaveApply\')">📝 Apply for Leave</button><button onclick="go(\'myLeave\')">📄 My Leave History</button>'}
-      </div></section>
-      <section class="panel"><h3>Access Rules</h3><p>Class Teachers can add, edit and delete records in their assigned class. Other teachers can view all classes but cannot change academic records. Principal and Admin can view school-wide reports and manage leave approvals.</p></section>`;
+    if (window.SISAnalytics && typeof window.SISAnalytics.dashboard === 'function') return window.SISAnalytics.dashboard();
+    return '<section class="panel"><h2>Siddhartha Information System</h2><p>School dashboard analytics module is loading. Please refresh.</p></section>';
   }
 
   function sisStudentTemplate() {
     const csv = [
-      ['Admission No','Name','Date of Birth','Gender','Parent Name','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Email',...sisCustomFieldDefs('students').map(f=>f.label)].join(','),
-      ['S001','Sample Student','2012-05-20','Female','Parent Name','','','','','','parent@example.com',...sisCustomFieldDefs('students').map(()=> '')].join(',')
+      ['Admission No','Name','Date of Birth','Gender','Religion','Parent Name','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Email',...sisCustomFieldDefs('students').map(f=>f.label)].join(','),
+      ['S001','Sample Student','2012-05-20','Female','','Parent Name','','','','','','parent@example.com',...sisCustomFieldDefs('students').map(()=> '')].join(',')
     ].join('\r\n');
     download('SIS_Student_Bulk_Upload_Template.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   }
@@ -259,6 +246,7 @@
       <label>Student Name<input id="sisStudentName" placeholder="Full name"></label>
       <label>Date of Birth<input id="sisStudentDob" type="date"></label>
       <label>Gender<select id="sisStudentGender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+      <label>Religion<input id="sisStudentReligion" list="sisReligionOptions" placeholder="Buddhism / Hinduism / Islam / Christianity"><datalist id="sisReligionOptions"><option value="Buddhism"><option value="Hinduism"><option value="Islam"><option value="Christianity"><option value="Other"><option value="Prefer not to say"></datalist></label>
       <label>Parent / Guardian Name<input id="sisParentName" placeholder="Parent name"></label>
       <label>Student Contact Number<input id="sisStudentPhone" type="tel" placeholder="07XXXXXXXX"></label>
       <label>Parent Contact Number<input id="sisParentPhone" type="tel" placeholder="07XXXXXXXX"></label>
@@ -269,7 +257,7 @@
       ${sisCustomFieldInputs('students')}
     </div><div class="tools"><button onclick="sisAddStudent()">Add Student</button><button class="secondary" onclick="sisStudentTemplate()">Download Bulk Template</button><input id="sisStudentFile" type="file" accept=".xlsx,.csv"><button class="secondary" onclick="sisImportStudents()">Bulk Upload Students</button></div>` : `<div class="notice">View only. Only the assigned Class Teacher or Admin can add, edit or delete students in this class.</div>`;
     return `<section class="panel"><div class="sectionHead"><div><h2>Student Information – ${sisEsc(cls)}</h2><p>Academic year ${sisEsc(db.year)} · ${g.students.length} students</p></div><div class="tools"><button class="secondary" onclick="SISExport.exportCurrentStudents()">Download Class Excel</button>${sisManager()?'<button class="secondary" onclick="SISExport.exportAllStudents()">Download All Students</button>':''}<button class="secondary" onclick="SISExport.printCurrent()">Print / Save PDF</button></div></div>${form}</section>${sisCustomFieldEditor('students')}
-      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email','Term '+term+' Attendance',...sisCustomFieldDefs('students').map(f=>f.label),'Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),sisEsc(s.parentName || '—'),sisEsc(s.studentPhone || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.secondaryContact || '—'),sisEsc(s.whatsappNumber || '—'),sisEsc(s.address || '—'),sisEsc(s.parentEmail || '—'),(s.attendanceSummaries?.[term]?.rate!=null?Number(s.attendanceSummaries[term].rate).toFixed(1)+'%':'—'),...sisCustomFieldDefs('students').map(f=>sisEsc(s.customFields?.[f.key]??'—')),(canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>') + ` <button class="secondary" onclick="SISExport.exportStudentReport('${encodeURIComponent(s.id)}')">Excel</button> <button class="secondary" onclick="SISExport.printStudentReport('${encodeURIComponent(s.id)}')">PDF</button>`]))}</section>`;
+      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender',...(sisManager()?['Religion']:[]),'Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email','Term '+term+' Attendance',...sisCustomFieldDefs('students').map(f=>f.label),'Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),...(sisManager()?[sisEsc(s.religion || '—')]:[]),sisEsc(s.parentName || '—'),sisEsc(s.studentPhone || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.secondaryContact || '—'),sisEsc(s.whatsappNumber || '—'),sisEsc(s.address || '—'),sisEsc(s.parentEmail || '—'),(s.attendanceSummaries?.[term]?.rate!=null?Number(s.attendanceSummaries[term].rate).toFixed(1)+'%':'—'),...sisCustomFieldDefs('students').map(f=>sisEsc(s.customFields?.[f.key]??'—')),(canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>') + ` <button class="secondary" onclick="SISExport.exportStudentReport('${encodeURIComponent(s.id)}')">Excel</button> <button class="secondary" onclick="SISExport.printStudentReport('${encodeURIComponent(s.id)}')">PDF</button>`]))}</section>`;
   }
 
   window.sisStudentTemplate = sisStudentTemplate;
@@ -286,7 +274,7 @@
     const customFields=sisReadCustomFieldInputs('students');
     for(const field of sisCustomFieldDefs('students'))if(field.required&&!String(customFields[field.key]??'').trim())return alert('Please enter the required field: '+field.label);
     group().students.push({
-      id, name, dob: $('sisStudentDob').value || '', gender: $('sisStudentGender').value || '',
+      id, name, dob: $('sisStudentDob').value || '', gender: $('sisStudentGender').value || '', religion: $('sisStudentReligion').value.trim() || '',
       parentName: $('sisParentName').value.trim(), studentPhone: $('sisStudentPhone').value.trim(),
       parentPhone: $('sisParentPhone').value.trim(), secondaryContact: $('sisSecondaryContact').value.trim(),
       whatsappNumber: $('sisWhatsAppNumber').value.trim(), address: $('sisStudentAddress').value.trim(),
@@ -301,6 +289,7 @@
     const name=prompt('Student name',student.name);if(name===null||!name.trim())return;
     const dob=prompt('Date of birth (YYYY-MM-DD)',student.dob||'');if(dob===null)return;
     const gender=prompt('Gender',student.gender||'');if(gender===null)return;
+    const religion=prompt('Religion',student.religion||'');if(religion===null)return;
     const parent=(prompt('Parent / Guardian name',student.parentName||'')??student.parentName)||'';
     const studentPhone=(prompt('Student contact number',student.studentPhone||'')??student.studentPhone)||'';
     const phone=(prompt('Parent contact number',student.parentPhone||'')??student.parentPhone)||'';
@@ -310,7 +299,7 @@
     const email=(prompt('Parent email',student.parentEmail||'')??student.parentEmail)||'';
     student.customFields ||= {};
     for(const field of sisCustomFieldDefs('students')){const value=prompt(field.label,student.customFields[field.key]??'');if(value===null)return;student.customFields[field.key]=value;}
-    student.name=name.trim();student.dob=dob;student.gender=gender;student.parentName=parent;student.studentPhone=studentPhone;
+    student.name=name.trim();student.dob=dob;student.gender=gender;student.religion=religion.trim();student.parentName=parent;student.studentPhone=studentPhone;
     student.parentPhone=phone;student.secondaryContact=secondary;student.whatsappNumber=whatsapp;student.address=address;student.parentEmail=email;
     save();render();
   };
@@ -348,7 +337,7 @@
         const get = field => ix(field) >= 0 ? clean(row[ix(field)]) : '';
         const customFields=Object.fromEntries(sisCustomFieldDefs('students').map(f=>[f.key,get(f.label)]));
         for(const field of sisCustomFieldDefs('students'))if(field.required&&!String(customFields[field.key]??'').trim())errors.push('Row '+(i+1)+': '+field.label+' is required.');
-        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email'), customFields });
+        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), religion:get('Religion'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email'), customFields });
       }
       if (errors.length) throw new Error(errors.slice(0,12).join('\n'));
       if (!pending.length) throw new Error('No valid student rows found.');
