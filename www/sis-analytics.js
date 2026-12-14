@@ -72,12 +72,6 @@
       const attendanceRate = x.summary.attendance == null ? '—' : Number(x.summary.attendance).toFixed(1)+'%';
       return '<article class="sis-class-performance '+status+'"><div class="sis-class-performance-head"><b>'+esc(x.className)+'</b><span>'+label+'</span></div><div class="sis-class-performance-number">'+(avg == null ? '—' : Number(avg).toFixed(1))+'<small>සාමාන්‍යය</small></div><div class="sis-class-performance-meta"><span>සිසුන් '+x.group.students.length+'</span><span>විෂය සමත් '+rate+'</span><span>පැමිණීම '+attendanceRate+'</span></div><div class="sis-analytics-progress"><i style="width:'+Math.max(0,Math.min(100,Number(avg)||0))+'%"></i></div><div class="tools"><button class="secondary" onclick="jumpClass(\''+esc(x.className)+'\',\'report\')">පන්ති වාර්තාව</button><button class="secondary" onclick="jumpClass(\''+esc(x.className)+'\',\'charts\')">විෂය විශ්ලේෂණය</button></div></article>';
     }).join('');
-    const comparisonRows = classRows.map(x => [
-      esc(x.className), x.group.students.length, x.summary.avg == null ? '—' : Number(x.summary.avg).toFixed(1),
-      x.summary.rate == null ? '—' : x.summary.rate, x.summary.failed,
-      x.summary.completion == null ? '—' : x.summary.completion,
-      x.summary.attendance == null ? '—' : Number(x.summary.attendance).toFixed(1)+'%'
-    ]);
     const maxRecorded = Math.max(1,...recentWeeks.map(x=>x.recorded));
     const weekBars = recentWeeks.length ? recentWeeks.map(x=>'<div class="sis-week-row"><div><b>'+esc(x.weekStart)+'</b><small>'+x.present+' පැමිණි · '+x.absent+' නොපැමිණි</small></div><div class="sis-week-track"><i style="width:'+Math.max(0,Math.min(100,Number(x.rate)||0))+'%"></i></div><strong>'+(x.rate == null ? '—' : x.rate.toFixed(1)+'%')+'</strong></div>').join('') : '<p class="muted">තවම සතිපතා පැමිණීමේ දත්ත ඇතුළත් කර නැත.</p>';
     const subjectAgg = new Map();
@@ -103,7 +97,7 @@
         statCard('විෂය සටහන්',classRows.reduce((n,x)=>n+x.summary.entered,0),'තෝරාගත් Term '+term,'📝')
       +'</div>'+
       '<section class="panel sis-analytics-panel">'+sectionTitle('පන්ති කාර්ය සාධනය','කොළ: පන්ති සාමාන්‍යය 60 හෝ වැඩි · රතු: 60ට අඩු · අළු: ප්‍රමාණවත් ලකුණු දත්ත නැත.')+'<div class="sis-class-performance-grid">'+performanceRows+'</div></section>'+
-      '<section class="panel sis-analytics-panel">'+sectionTitle('පන්ති සංසන්දනාත්මක වාර්තාව','සිසුන් ගණන, සාමාන්‍ය ලකුණු, සමත් ප්‍රතිශතය, අවධානය අවශ්‍ය සිසුන්, ලකුණු සම්පූර්ණතාව සහ පැමිණීම එකම වගුවක.')+tableHtml(['පන්තිය','සිසුන්','සාමාන්‍යය','සමත් %','අවධානය අවශ්‍ය සිසුන්','ලකුණු සම්පූර්ණතාව','පැමිණීම'],comparisonRows)+'</section>'+\n      '<section class="panel sis-analytics-panel">'+sectionTitle('සතියෙන් සතියට පාසලේ පැමිණීම','Daily attendance සහ saved weekly attendance දෙකම එකම වාර්තාවකට එකතු කර ඇත; එකම සතිය දෙවරක් ගණනය නොවේ.')+'<div class="sis-week-list">'+weekBars+'</div><p class="muted">සමස්ත පැමිණීම: '+(schoolRate == null ? 'දත්ත නැත' : schoolRate.toFixed(1)+'%')+' · පැමිණි '+present+' · නොපැමිණි '+absent+' · සති '+weekly.length+'</p></section>'+
+      '<section class="panel sis-analytics-panel">'+sectionTitle('සතියෙන් සතියට පාසලේ පැමිණීම','Daily attendance සහ saved weekly attendance දෙකම එකම වාර්තාවකට එකතු කර ඇත; එකම සතිය දෙවරක් ගණනය නොවේ.')+'<div class="sis-week-list">'+weekBars+'</div><p class="muted">සමස්ත පැමිණීම: '+(schoolRate == null ? 'දත්ත නැත' : schoolRate.toFixed(1)+'%')+' · පැමිණි '+present+' · නොපැමිණි '+absent+' · සති '+weekly.length+'</p></section>'+
       '<div class="sis-analytics-two">'+
         '<section class="panel sis-analytics-panel">'+sectionTitle('ස්ත්‍රී / පුරුෂ විශ්ලේෂණය','Student records හි Gender field අනුව.')+tableHtml(['Gender','සිසුන් ගණන'],genderRows)+'</section>'+
         '<section class="panel sis-analytics-panel">'+sectionTitle('ආගම අනුව සිසුන්','Religion field සටහන් කර ඇති සිසුන්ගේ ගණන; සඳහන් නැති දත්ත වෙනම පෙන්වයි.')+tableHtml(['ආගම','සිසුන් ගණන'],religionRows)+'</section>'+
