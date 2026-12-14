@@ -268,7 +268,7 @@
       const result = await invokeCloud({
         action: 'create-user',
         account: {
-          username, password, role, classes: classesAssigned,
+          username, password, role, classes: classesAssigned, staffCategory: $('newstaffcategory')?.value || 'unclassified',
           fullName: $('newfull')?.value.trim() || username,
           staffId: $('newstaff')?.value.trim() || '',
           phone: $('newphone')?.value.trim() || '',
@@ -313,6 +313,7 @@
         username: r.name,
         password: r.pass || null,
         role: r.role,
+        staffCategory: r.staffCategory || 'unclassified',
         classes: r.classes || [],
         staffId: r.staffId || '',
         fullName: r.fullName || r.name,
