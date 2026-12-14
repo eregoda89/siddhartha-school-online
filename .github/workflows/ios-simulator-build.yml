@@ -3,7 +3,7 @@ name: Build SIS iOS Simulator App
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'fix/sis-4.1.0-chat-export']
     paths:
       - 'www/**'
       - 'src/**'
@@ -50,7 +50,7 @@ jobs:
       - name: Build for iOS Simulator (unsigned)
         run: >-
           xcodebuild
-          -workspace ios/App/App.xcworkspace
+          -project ios/App/App.xcodeproj
           -scheme App
           -sdk iphonesimulator
           -configuration Release

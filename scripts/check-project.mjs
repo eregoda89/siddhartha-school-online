@@ -7,10 +7,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = [
   'www/index.html', 'www/manifest.webmanifest', 'www/service-worker.js',
   'www/cloud-config.js', 'www/app.js', 'www/online.js', 'www/v3.js',
-  'www/sis-v4.js', 'www/sis-v4.css', 'www/sis-chat.js', 'www/sis-export.js', 'www/native-bridge.js', 'www/icons/app-icon-1024.png',
+  'www/sis-v4.js', 'www/sis-v4.css', 'www/sis-chat.js', 'www/sis-analytics-core.js', 'www/sis-analytics.js', 'www/sis-backup.js', 'www/sis-export.js', 'www/native-bridge.js', 'www/icons/app-icon-1024.png',
   'src/native-bridge.js', 'supabase/migrations/001_online_school.sql',
-  'supabase/migrations/002_sis_v4.sql', 'supabase/migrations/003_sis_410_chat.sql', 'supabase/functions/school-api/index.ts',
-  'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/test-export.mjs', 'scripts/test-chat.mjs', 'scripts/create-macos-icon.sh',
+  'supabase/migrations/002_sis_v4.sql', 'supabase/migrations/003_sis_410_chat.sql', 'supabase/migrations/005_sis_staff_categories.sql', 'supabase/migrations/004_sis_420_notifications_backups.sql', 'supabase/functions/school-api/index.ts', 'supabase/functions/_shared/term-lock-core.mjs', 'supabase/functions/_shared/leave-core.mjs',
+  'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/test-export.mjs', 'scripts/test-chat.mjs', 'scripts/test-backup.mjs', 'scripts/test-academic.mjs', 'scripts/test-analytics.mjs', 'scripts/test-leave.mjs', 'scripts/create-macos-icon.sh',
   'scripts/apply-ios-icons.sh', 'scripts/configure-android-signing.mjs',
   '.github/workflows/android-apk.yml', '.github/workflows/release.yml',
   '.github/workflows/github-pages.yml', '.github/workflows/desktop-build.yml',
@@ -53,7 +53,7 @@ if (failed.length) {
 
 const syntaxFiles = [
   'desktop/main.cjs', 'desktop/preload.cjs', 'scripts/configure-android-signing.mjs', 'www/app.js', 'www/analytics.js',
-  'www/online.js', 'www/v3.js', 'www/sis-v4.js', 'www/sis-chat.js', 'www/sis-export.js', 'www/service-worker.js'
+  'www/online.js', 'www/v3.js', 'www/sis-v4.js', 'www/sis-chat.js', 'www/sis-analytics-core.js', 'www/sis-analytics.js', 'supabase/functions/_shared/term-lock-core.mjs', 'supabase/functions/_shared/leave-core.mjs', 'www/sis-backup.js', 'www/sis-export.js', 'www/service-worker.js'
 ];
 for (const file of syntaxFiles) {
   const result = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
@@ -75,5 +75,17 @@ if (chatTest.status !== 0) {
   process.exit(chatTest.status || 1);
 }
 console.log(chatTest.stdout.trim());
+const analyticsTest = spawnSync(process.execPath, [path.join(root, 'scripts/test-analytics.mjs')], { encoding: 'utf8' });
+if (analyticsTest.status !== 0) { console.error(`Analytics tests failed:\n${analyticsTest.stderr || analyticsTest.stdout}`); process.exit(analyticsTest.status || 1); }
+console.log(analyticsTest.stdout.trim());
+const leaveTest = spawnSync(process.execPath, [path.join(root, 'scripts/test-leave.mjs')], { encoding: 'utf8' });
+if (leaveTest.status !== 0) { console.error(`Leave tests failed:\n${leaveTest.stderr || leaveTest.stdout}`); process.exit(leaveTest.status || 1); }
+console.log(leaveTest.stdout.trim());
+const backupTest = spawnSync(process.execPath, [path.join(root, 'scripts/test-backup.mjs')], { encoding: 'utf8' });
+if (backupTest.status !== 0) { console.error(`Backup tests failed:\n${backupTest.stderr || backupTest.stdout}`); process.exit(backupTest.status || 1); }
+console.log(backupTest.stdout.trim());
+const academicTest = spawnSync(process.execPath, [path.join(root, 'scripts/test-academic.mjs')], { encoding: 'utf8' });
+if (academicTest.status !== 0) { console.error(`Academic tests failed:\n${academicTest.stderr || academicTest.stdout}`); process.exit(academicTest.status || 1); }
+console.log(academicTest.stdout.trim());
 console.log(`SIS ${pkg.version} cross-platform project checks passed.`);
 console.log('This check does not compile Windows, macOS, iOS or Android binaries, deploy Supabase, or submit apps to stores.');

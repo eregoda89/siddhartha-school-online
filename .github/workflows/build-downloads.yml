@@ -1,0 +1,122 @@
+name: Build SIS Windows EXE and Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/sis-4.1.0-chat-export
+    paths:
+      - 'www/**'
+      - 'desktop/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'android-resources/**'
+      - 'scripts/**'
+      - '.github/workflows/build-downloads.yml'
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  windows-installer:
+    name: Build Windows EXE Installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout SIS source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify SIS project
+        run: npm run check
+
+      - name: Build native bridge
+        run: npm run build
+
+      - name: Build Windows installer
+        run: npm run desktop:dist:win -- --publish never
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIS-Windows-EXE
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 30
+
+  android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SIS source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Install Android SDK platform and build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify SIS project
+        run: npm run check
+
+      - name: Build native bridge
+        run: npm run build
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Apply Siddhartha school app icon
+        run: node scripts/apply-android-icons.mjs
+
+      - name: Sync Android plugins and web assets
+        run: npx cap sync android
+
+      - name: Build installable Android debug APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Prepare Android APK
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/Siddhartha-Information-System-4.3.0-Android.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIS-Android-APK
+          path: release/Siddhartha-Information-System-4.3.0-Android.apk
+          if-no-files-found: error
+          retention-days: 30

@@ -101,11 +101,12 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === 'about:blank') return { action: 'allow', overrideBrowserWindowOptions: { width: 1180, height: 860, autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } } };
     if (isExternalUrl(url)) shell.openExternal(url).catch(() => {});
     return { action: 'deny' };
   });
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (url.startsWith('sis://app/')) return;
+    if (url.startsWith('sis://app/') || url === 'about:blank') return;
     event.preventDefault();
     if (isExternalUrl(url)) shell.openExternal(url).catch(() => {});
   });

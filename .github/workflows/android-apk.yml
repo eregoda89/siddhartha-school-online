@@ -3,7 +3,7 @@ name: Build Signed Android APK and AAB
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'fix/sis-4.1.0-chat-export']
 
 permissions:
   contents: read

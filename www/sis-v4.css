@@ -139,3 +139,65 @@ header small{letter-spacing:.7px}
 .sis-update-status.success { background: #e7f7ee; color: #17623e; }
 .sis-update-status.error { background: #fff0f0; color: #9c2737; }
 .sis-update-status.loading { background: #fff8e6; color: #795300; }
+
+/* SIS 4.3.0 Principal dashboard and advanced school analytics */
+.sis-analytics-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:24px 26px;margin:0 0 18px;border-radius:18px;background:linear-gradient(120deg,#10254b,#1c4f85);color:#fff;box-shadow:0 12px 28px rgba(16,37,75,.14)}
+.sis-analytics-hero small{display:block;letter-spacing:.12em;font-weight:800;font-size:.72rem;opacity:.78}
+.sis-analytics-hero h2{margin:7px 0 4px;color:#fff;font-size:1.55rem}
+.sis-analytics-hero p{margin:0;color:#dbe8f8}
+.sis-analytics-hero-actions{display:flex;flex-wrap:wrap;gap:8px}
+.sis-analytics-hero button{background:#fff;color:#173b70;border:1px solid #fff}
+.sis-analytics-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.sis-analytics-stat{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid #dce6f1;border-radius:14px;background:#fff;box-shadow:0 5px 16px rgba(21,47,82,.045)}
+.sis-analytics-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:#eaf1fb;color:#173b70;font-size:1.25rem}
+.sis-analytics-stat>div{display:flex;flex-direction:column;min-width:0;gap:3px}
+.sis-analytics-stat small{color:#62748b;font-size:.78rem}
+.sis-analytics-stat b{font-size:1.55rem;line-height:1.2;color:#142d50}
+.sis-analytics-stat span:last-child{color:#718096;font-size:.72rem}
+.sis-analytics-stat.warning{border-color:#f1d49a;background:#fffaf0}
+.sis-analytics-stat.warning .sis-analytics-icon{background:#fff0c9;color:#9a6500}
+.sis-analytics-panel{margin-bottom:16px}
+.sis-analytics-section-title{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:15px}
+.sis-analytics-section-title h3{margin:0 0 4px}
+.sis-analytics-section-title p{margin:0;color:#6b7d92;font-size:.86rem}
+.sis-class-performance-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sis-class-performance{min-width:0;padding:14px;border:1px solid #dce5ef;border-radius:14px;background:#fff}
+.sis-class-performance.good{border-top:4px solid #1c9b70;background:linear-gradient(180deg,#f2fbf6,#fff 55%)}
+.sis-class-performance.attention{border-top:4px solid #d95a60;background:linear-gradient(180deg,#fff4f3,#fff 55%)}
+.sis-class-performance.no-data{border-top:4px solid #9aa9b9;background:#f8fafc}
+.sis-class-performance-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.sis-class-performance-head b{font-size:1.05rem;color:#173454}
+.sis-class-performance-head span{font-size:.68rem;font-weight:700;color:#60728a;text-align:right}
+.sis-class-performance.good .sis-class-performance-head span{color:#147a57}
+.sis-class-performance.attention .sis-class-performance-head span{color:#b33c46}
+.sis-class-performance-number{font-size:1.9rem;font-weight:800;color:#19395e;margin:12px 0 5px}
+.sis-class-performance-number small{font-size:.7rem;font-weight:500;color:#718096;margin-left:6px}
+.sis-class-performance-meta{display:flex;flex-wrap:wrap;gap:5px 10px;color:#65778e;font-size:.7rem}
+.sis-analytics-progress{height:7px;margin:10px 0 12px;background:#e7edf4;border-radius:20px;overflow:hidden}
+.sis-analytics-progress i{display:block;height:100%;background:#d85c64;border-radius:20px}
+.sis-class-performance.good .sis-analytics-progress i{background:#1b9a70}
+.sis-class-performance.no-data .sis-analytics-progress i{background:#aab6c4}
+.sis-class-performance .tools{display:flex;flex-wrap:wrap;gap:6px}
+.sis-class-performance .tools button{padding:6px 8px;font-size:.72rem}
+.sis-week-list{display:flex;flex-direction:column;gap:10px}
+.sis-week-row{display:grid;grid-template-columns:minmax(130px,180px) 1fr 66px;gap:12px;align-items:center}
+.sis-week-row>div:first-child{display:flex;flex-direction:column;gap:2px}
+.sis-week-row b{font-size:.82rem;color:#243c5c}
+.sis-week-row small{font-size:.7rem;color:#718096}
+.sis-week-track{height:12px;background:#edf1f6;border-radius:20px;overflow:hidden}
+.sis-week-track i{display:block;height:100%;background:linear-gradient(90deg,#1a9a70,#55b994);border-radius:20px}
+.sis-week-row strong{text-align:right;font-size:.85rem;color:#173b70}
+.sis-analytics-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.sis-analytics-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 16px}
+.sis-analytics-filter-grid label{display:flex;flex-direction:column;gap:5px;font-size:.82rem;font-weight:650;color:#435975}
+.sis-analytics-filter-grid input,.sis-analytics-filter-grid select{width:100%;min-width:0}
+.sis-analytics-table{max-width:100%;overflow-x:auto}
+.sis-analytics-table table{width:100%;min-width:620px}
+.sis-analytics-table th{white-space:nowrap}
+.sis-subject-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.sis-subject-summary>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;border:1px solid #dce6f1;border-radius:10px;background:#f8fafd}
+.sis-subject-summary b{font-size:.78rem;color:#566b85}
+.sis-subject-summary span{font-size:1.15rem;font-weight:800;color:#173b70}
+.sis-leave-submit-button:disabled{opacity:.65;cursor:wait}
+@media(max-width:1100px){.sis-analytics-stats,.sis-class-performance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sis-analytics-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.sis-analytics-hero{align-items:flex-start;flex-direction:column;padding:18px}.sis-analytics-stats,.sis-class-performance-grid,.sis-analytics-two,.sis-analytics-filter-grid,.sis-subject-summary{grid-template-columns:1fr}.sis-week-row{grid-template-columns:110px 1fr 55px;gap:7px}.sis-week-row small{font-size:.64rem}.sis-class-performance{padding:12px}}

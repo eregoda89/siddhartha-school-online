@@ -6,6 +6,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('SISDesktop', Object.freeze({
   platform: process.platform,
   electronVersion: process.versions.electron,
-  appVersion: process.env.npm_package_version || '4.1.0',
+  appVersion: process.env.npm_package_version || '4.2.0',
   checkForUpdates: () => ipcRenderer.invoke('sis:update-check')
 }));

@@ -1,8 +1,8 @@
-const CACHE_NAME = 'siddhartha-information-system-v4-1-0';
+const CACHE_NAME = 'siddhartha-information-system-v4-3-0';
 const APP_FILES = [
   './', './index.html', './v2.css', './sis-v4.css', './app.js', './analytics.js', './v3.js', './sis-v4.js',
   './zip.js', './pptxgen.bundle.js', './logo.webp', './sis-logo.png', './cloud-config.js',
-  './online.js', './native-bridge.js', './sis-chat.js', './sis-export.js', './manifest.webmanifest',
+  './online.js', './native-bridge.js', './sis-chat.js', './sis-analytics-core.js', './sis-analytics.js', './sis-export.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 self.addEventListener('install', event => {

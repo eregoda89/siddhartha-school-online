@@ -7,7 +7,7 @@
 
   const sisManager = () => !!user && ['admin', 'principal'].includes(user.role);
   const sisPrincipal = () => !!user && user.role === 'principal';
-  const sisCanEditClass = () => !!user && (user.role === 'admin' || (user.role === 'class_teacher' && (user.classes || []).includes(cls)));
+  const sisCanEditClass = () => !!user && (['admin','principal'].includes(user.role) || (user.role === 'class_teacher' && (user.classes || []).includes(cls)));
   const sisEsc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const sisDateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString() : '—';
   const sisRoleLabel = role => ({ admin:'Administrator', principal:'Principal', class_teacher:'Class Teacher', teacher:'Teacher', assistant:'Assistant' }[role] || role || '—');
@@ -27,6 +27,14 @@
   let sisLeaveLoaded = false;
   let sisLeaveLoading = false;
   let sisLeaveLoadError = '';
+  let sisLeaveSubmitting = false;
+  let sisLeaveFilter = { query: '', status: 'all', type: 'all' };
+  let sisNotifications=[];
+  let sisNotificationsUserId=null;
+  let sisNotificationsLoaded=false;
+  let sisNotificationsLoading=false;
+  let sisNotificationTimer=null;
+  let sisAutoBackupStarted=false;
 
   async function sisInvoke(body) {
     if (typeof window.sisCloudInvoke !== 'function') throw new Error('Online service is not connected. Please sign in again.');
@@ -62,23 +70,72 @@
     return `<div id="cloudStatus" class="cloudStatus"></div><section class="panel sis-topbar"><div><b>${sisEsc(user.fullName || user.name)}</b><span class="sis-role">${sisEsc(sisRoleLabel(user.role))}</span></div><div class="sis-top-controls"><span>Academic Year: ${sisEsc(db.year)}</span><select aria-label="Select class" onchange="cls=this.value;render()">${classes.map(c => `<option value="${sisEsc(c)}" ${c === cls ? 'selected' : ''}>${sisEsc(c)}</option>`).join('')}</select><select aria-label="Select term" onchange="term=Number(this.value);render()">${[1,2,3].map(t => `<option value="${t}" ${t === term ? 'selected' : ''}>Term ${t}</option>`).join('')}</select></div></section>`;
   }
 
+
+  async function sisLoadNotifications() {
+    if(!user||sisNotificationsLoading)return;
+    sisNotificationsLoading=true;
+    try{const result=await sisInvoke({action:'notifications-list'});sisNotifications=result.notifications||[];sisNotificationsLoaded=true;}
+    catch(error){sisNotificationsLoaded=true;console.error('SIS notifications could not load:',error);}
+    finally{sisNotificationsLoading=false;}
+  }
+  window.sisRefreshNotifications=async function(){sisNotificationsLoaded=false;await sisLoadNotifications();render();};
+  window.sisMarkNotificationRead=async function(id){
+    try{await sisInvoke({action:'notifications-read',id});await sisLoadNotifications();render();}
+    catch(error){alert('Could not update notification: '+error.message);}
+  };
+  window.sisMarkAllNotificationsRead=async function(){
+    try{await sisInvoke({action:'notifications-read-all'});await sisLoadNotifications();render();}
+    catch(error){alert('Could not update notifications: '+error.message);}
+  };
+  function sisNotificationsPage(){
+    const unread=sisNotifications.filter(x=>!x.read_at).length;
+    const rows=sisNotifications.map(n=>[sisDateLabel(String(n.created_at||'').slice(0,10)),sisEsc(n.title),sisEsc(n.body),n.read_at?'Read':'Unread',n.read_at?'—':'<button class="secondary" onclick="sisMarkNotificationRead(\''+n.id+'\')">Mark read</button>']);
+    return '<section class="panel"><div class="sectionHead"><div><h2>Notifications</h2><p>'+unread+' unread · leave requests and decisions</p></div><div class="tools"><button class="secondary" onclick="sisRefreshNotifications()">Refresh</button><button onclick="sisMarkAllNotificationsRead()">Mark all read</button></div></div>'+(rows.length?table(['Date','Notification','Details','Status','Action'],rows):'<p class="muted">No notifications yet.</p>')+'</section>';
+  }
+
   function sisAddNavigation() {
     const nav = $('nav');
     if (!nav || !user) return;
+    const unreadNotifications=sisNotifications.filter(x=>!x.read_at).length;
     const items = [
       ['sisDashboard', 'SIS Home'],
+      ['notifications', 'Notifications'+(unreadNotifications?' ('+unreadNotifications+')':'')],
       ['studentInfo', 'Student Information'],
       ['teacherInfo', 'Teacher Information'],
+      ['chat', 'Staff Chat'],
     ];
-    if (['teacher','class_teacher','assistant'].includes(user.role)) {
+    if (['teacher','class_teacher','assistant'].includes(user.role) || user.staffCategory === 'non_academic') {
       items.push(['leaveApply', 'Leave Application'], ['myLeave', 'My Leave History']);
     }
     if (sisManager()) {
-      items.push(['leaveApprovals', 'Leave Approval'], ['leaveReports', 'Leave Reports'], ['leaveSettings', 'Leave Settings']);
+      items.push(['schoolAnalytics', 'School Analytics & Search']);
+      items.push(['leaveApprovals', 'Leave Approval'], ['leaveReports', 'Leave Reports'], ['leaveSettings', 'Leave Settings'], ['academicSettings','Academic Calendar'], ['backup','Backup Center']);
       if (!admin()) items.push(['users', 'Accounts'], ['teacherBulk', 'Bulk Staff Upload']);
     }
-    const html = items.map(([key, label]) => `<button class="${page === key ? '' : 'secondary'} sis-nav-button" onclick="go('${key}')">${label}</button>`).join('');
+    const html = items.map(([key, label]) => `<button data-sis-page="${key}" class="${page === key ? '' : 'secondary'} sis-nav-button" onclick="go('${key}')">${label}</button>`).join('');
     nav.insertAdjacentHTML('beforeend', html);
+  }
+
+  function sisUpdateNotificationBadge(){
+    const button=$('nav')?.querySelector('[data-sis-page="notifications"]');
+    if(!button)return;
+    const unread=sisNotifications.filter(x=>!x.read_at).length;
+    button.textContent='Notifications'+(unread?' ('+unread+')':'');
+  }
+
+  function sisCaptureAccountDraft(){
+    if(page!=='users'||!$('sisAccountForm'))return null;
+    const ids=['newuser','newpass','newfull','newstaff','role','newstaffcategory','newdesignation','newphone','newemail','newsubjects','newaddress'];
+    const values={};ids.forEach(id=>{const el=$(id);if(el)values[id]=el.value;});
+    const classes=[...document.querySelectorAll('#sisAccountForm .assign:checked')].map(el=>el.value);
+    const activeId=document.activeElement?.id||'';
+    return {values,classes,activeId};
+  }
+  function sisRestoreAccountDraft(draft){
+    if(!draft||!$('sisAccountForm'))return;
+    Object.entries(draft.values).forEach(([id,value])=>{const el=$(id);if(el)el.value=value;});
+    document.querySelectorAll('#sisAccountForm .assign').forEach(el=>{el.checked=draft.classes.includes(el.value);});
+    if(draft.activeId){const active=$(draft.activeId);if(active)active.focus({preventScroll:true});}
   }
 
   function sisLoginScreen() {
@@ -109,31 +166,79 @@
   }
 
   function sisDashboardPage() {
-    const allStudents = classes.reduce((total, className) => total + (year().classes[className]?.students?.length || 0), 0);
-    const staff = (db.users || []).filter(u => ['principal','teacher','class_teacher','assistant'].includes(u.role));
-    const pending = sisLeaveApplications.filter(x => x.status === 'pending').length;
-    const cards = [
-      sisStat('Students', allStudents, 'Across all classes', '🎓'),
-      sisStat('Staff Accounts', staff.length, 'Teachers and management', '👥'),
-      sisStat('Classes', classes.length, 'Available classes', '🏫'),
-      sisStat('Pending Leave', pending, 'Awaiting Principal approval', '🗓️')
-    ].join('');
-    return `<section class="sis-hero"><div><span class="sis-kicker">SCHOOL MANAGEMENT PLATFORM</span><h2>Siddhartha Information System</h2><p>Academic records, student information, staff details and leave management in one place.</p></div><img src="./sis-logo.png" alt="School crest"></section>
-      <div class="sis-stats">${cards}</div>
-      <section class="panel"><h3>Quick Access</h3><div class="sis-quick-grid">
-        <button onclick="go('marks')">📊 Marks & Exams</button><button onclick="go('studentInfo')">🎓 Student Information</button><button onclick="go('teacherInfo')">👥 Teacher Information</button><button onclick="go('attendance')">📅 Attendance</button>
-        ${sisManager() ? '<button onclick="go(\'leaveApprovals\')">📝 Leave Approval</button><button onclick="go(\'leaveReports\')">📄 Leave Reports</button>' : '<button onclick="go(\'leaveApply\')">📝 Apply for Leave</button><button onclick="go(\'myLeave\')">📄 My Leave History</button>'}
-      </div></section>
-      <section class="panel"><h3>Access Rules</h3><p>Class Teachers can add, edit and delete records in their assigned class. Other teachers can view all classes but cannot change academic records. Principal and Admin can view school-wide reports and manage leave approvals.</p></section>`;
+    if (window.SISAnalytics && typeof window.SISAnalytics.dashboard === 'function') return window.SISAnalytics.dashboard();
+    return '<section class="panel"><h2>Siddhartha Information System</h2><p>School dashboard analytics module is loading. Please refresh.</p></section>';
   }
 
   function sisStudentTemplate() {
     const csv = [
-      ['Admission No','Name','Date of Birth','Gender','Parent Name','Parent Phone','Address','Email'].join(','),
-      ['S001','Sample Student','2012-05-20','Female','Parent Name','0771234567','Address','parent@example.com'].join(',')
+      ['Admission No','Name','Date of Birth','Gender','Religion','Parent Name','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Email',...sisCustomFieldDefs('students').map(f=>f.label)].join(','),
+      ['S001','Sample Student','2012-05-20','Female','','Parent Name','','','','','','parent@example.com',...sisCustomFieldDefs('students').map(()=> '')].join(',')
     ].join('\r\n');
     download('SIS_Student_Bulk_Upload_Template.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   }
+
+
+  function sisCustomFieldDefs(kind) {
+    db.customFields ||= {};
+    db.customFields[kind] ||= [];
+    return db.customFields[kind];
+  }
+  function sisCustomFieldEditor(kind) {
+    if (!sisManager()) return '';
+    const defs=sisCustomFieldDefs(kind);
+    const rows=defs.map((field,index)=>[sisEsc(field.label),sisEsc(field.type),field.required?'Required':'Optional',
+      '<button class="secondary" onclick="sisEditCustomField(\''+kind+'\','+index+')">Edit</button> <button class="danger" onclick="sisDeleteCustomField(\''+kind+'\','+index+')">Remove</button>']);
+    return '<section class="panel sis-custom-fields"><h3>Additional '+(kind==='students'?'Student':'Teacher')+' Fields</h3><p>Add optional or required information fields without changing the existing database structure.</p>'+
+      '<div class="sis-form-grid"><label>Field name<input id="sisFieldLabel_'+kind+'" maxlength="60" placeholder="e.g. Blood Group"></label>'+
+      '<label>Field type<select id="sisFieldType_'+kind+'"><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option><option value="select">Dropdown</option><option value="checkbox">Checkbox</option></select></label>'+
+      '<label>Dropdown options<input id="sisFieldOptions_'+kind+'" placeholder="A+, A-, B+, O+"></label>'+
+      '<label>Requirement<select id="sisFieldRequired_'+kind+'"><option value="false">Optional</option><option value="true">Required</option></select></label></div>'+
+      '<div class="tools"><button onclick="sisAddCustomField(\''+kind+'\')">Add Field</button></div>'+
+      (rows.length?table(['Field','Type','Requirement','Action'],rows):'<p class="muted">No additional fields have been created.</p>')+'</section>';
+  }
+  function sisCustomFieldInputs(kind,values) {
+    const defs=sisCustomFieldDefs(kind),data=values||{};
+    return defs.map((field,index)=>{
+      const id='sisCustomField_'+kind+'_'+index,value=data[field.key]??'',required=field.required?' required':'';
+      if(field.type==='select')return '<label>'+sisEsc(field.label)+'<select id="'+id+'"'+required+'><option value="">Select</option>'+(field.options||[]).map(option=>'<option value="'+sisEsc(option)+'" '+(String(value)===String(option)?'selected':'')+'>'+sisEsc(option)+'</option>').join('')+'</select></label>';
+      if(field.type==='checkbox')return '<label class="sis-custom-check"><input id="'+id+'" type="checkbox" '+(value?'checked':'')+'> '+sisEsc(field.label)+'</label>';
+      return '<label>'+sisEsc(field.label)+'<input id="'+id+'" type="'+(field.type==='number'?'number':field.type==='date'?'date':'text')+'" value="'+sisEsc(value)+'"'+required+'></label>';
+    }).join('');
+  }
+  function sisReadCustomFieldInputs(kind) {
+    const result={};
+    sisCustomFieldDefs(kind).forEach((field,index)=>{const el=$('sisCustomField_'+kind+'_'+index);if(el)result[field.key]=field.type==='checkbox'?!!el.checked:String(el.value||'').trim();});
+    return result;
+  }
+  window.sisAddCustomField=function(kind){
+    if(!sisManager()||!['students','teachers'].includes(kind))return;
+    const label=$('sisFieldLabel_'+kind)?.value.trim()||'',type=$('sisFieldType_'+kind)?.value||'text';
+    const options=String($('sisFieldOptions_'+kind)?.value||'').split(',').map(x=>x.trim()).filter(Boolean);
+    if(!label)return alert('Enter a field name.');
+    if(type==='select'&&!options.length)return alert('Enter at least one dropdown option.');
+    const defs=sisCustomFieldDefs(kind);
+    if(defs.some(x=>x.label.toLowerCase()===label.toLowerCase()))return alert('A field with this name already exists.');
+    defs.push({key:'field_'+Date.now()+'_'+defs.length,label,type,options,required:$('sisFieldRequired_'+kind)?.value==='true'});
+    save();render();
+  };
+  window.sisEditCustomField=function(kind,index){
+    if(!sisManager())return;const field=sisCustomFieldDefs(kind)[Number(index)];if(!field)return;
+    const label=prompt('Field name',field.label);if(label===null||!label.trim())return;field.label=label.trim();
+    if(field.type==='select'){const raw=prompt('Dropdown options separated by commas',(field.options||[]).join(', '));if(raw===null)return;field.options=raw.split(',').map(x=>x.trim()).filter(Boolean);if(!field.options.length)return alert('At least one option is required.');}
+    save();render();
+  };
+  window.sisDeleteCustomField=function(kind,index){
+    if(!sisManager())return;const defs=sisCustomFieldDefs(kind),field=defs[Number(index)];
+    if(!field||!confirm('Remove the field definition "'+field.label+'"? Existing saved values will remain in records.'))return;
+    defs.splice(Number(index),1);save();render();
+  };
+  window.sisEditTeacherCustomFields=function(encodedUsername){
+    if(!sisManager())return;const username=decodeURIComponent(encodedUsername),defs=sisCustomFieldDefs('teachers');
+    db.staffCustomData ||= {};db.staffCustomData[username] ||= {};
+    for(const field of defs){const value=prompt(field.label,db.staffCustomData[username][field.key]??'');if(value===null)return;if(field.required&&!String(value).trim())return alert('This field is required: '+field.label);db.staffCustomData[username][field.key]=value;}
+    save();render();
+  };
 
   function sisStudentsPage() {
     const g = group();
@@ -143,13 +248,18 @@
       <label>Student Name<input id="sisStudentName" placeholder="Full name"></label>
       <label>Date of Birth<input id="sisStudentDob" type="date"></label>
       <label>Gender<select id="sisStudentGender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+      <label>Religion<input id="sisStudentReligion" list="sisReligionOptions" placeholder="Buddhism / Hinduism / Islam / Christianity"><datalist id="sisReligionOptions"><option value="Buddhism"><option value="Hinduism"><option value="Islam"><option value="Christianity"><option value="Other"><option value="Prefer not to say"></datalist></label>
       <label>Parent / Guardian Name<input id="sisParentName" placeholder="Parent name"></label>
-      <label>Parent Contact Number<input id="sisParentPhone" placeholder="07XXXXXXXX"></label>
+      <label>Student Contact Number<input id="sisStudentPhone" type="tel" placeholder="07XXXXXXXX"></label>
+      <label>Parent Contact Number<input id="sisParentPhone" type="tel" placeholder="07XXXXXXXX"></label>
+      <label>Secondary Contact Number<input id="sisSecondaryContact" type="tel" placeholder="Optional contact"></label>
+      <label>WhatsApp Number<input id="sisWhatsAppNumber" type="tel" placeholder="WhatsApp contact"></label>
       <label class="sis-span-2">Address<input id="sisStudentAddress" placeholder="Home address"></label>
       <label class="sis-span-2">Parent Email<input id="sisParentEmail" type="email" placeholder="Optional email"></label>
+      ${sisCustomFieldInputs('students')}
     </div><div class="tools"><button onclick="sisAddStudent()">Add Student</button><button class="secondary" onclick="sisStudentTemplate()">Download Bulk Template</button><input id="sisStudentFile" type="file" accept=".xlsx,.csv"><button class="secondary" onclick="sisImportStudents()">Bulk Upload Students</button></div>` : `<div class="notice">View only. Only the assigned Class Teacher or Admin can add, edit or delete students in this class.</div>`;
-    return `<section class="panel"><div class="sectionHead"><div><h2>Student Information – ${sisEsc(cls)}</h2><p>Academic year ${sisEsc(db.year)} · ${g.students.length} students</p></div><button class="secondary" onclick="window.print()">Print / Save PDF</button></div>${form}</section>
-      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Contact','Address','Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),sisEsc(s.parentName || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.address || '—'),canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>']))}</section>`;
+    return `<section class="panel"><div class="sectionHead"><div><h2>Student Information – ${sisEsc(cls)}</h2><p>Academic year ${sisEsc(db.year)} · ${g.students.length} students</p></div><div class="tools"><button class="secondary" onclick="SISExport.exportCurrentStudents()">Download Class Excel</button>${sisManager()?'<button class="secondary" onclick="SISExport.exportAllStudents()">Download All Students</button>':''}<button class="secondary" onclick="SISExport.printCurrent()">Print / Save PDF</button></div></div>${form}</section>${sisCustomFieldEditor('students')}
+      <section class="panel"><h3>Student Register</h3>${table(['Admission No','Student Name','Date of Birth','Gender',...(sisManager()?['Religion']:[]),'Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email','Term '+term+' Attendance',...sisCustomFieldDefs('students').map(f=>f.label),'Actions'], g.students.map(s => [sisEsc(s.id),sisEsc(s.name),sisEsc(s.dob || '—'),sisEsc(s.gender || '—'),...(sisManager()?[sisEsc(s.religion || '—')]:[]),sisEsc(s.parentName || '—'),sisEsc(s.studentPhone || '—'),sisEsc(s.parentPhone || '—'),sisEsc(s.secondaryContact || '—'),sisEsc(s.whatsappNumber || '—'),sisEsc(s.address || '—'),sisEsc(s.parentEmail || '—'),(s.attendanceSummaries?.[term]?.rate!=null?Number(s.attendanceSummaries[term].rate).toFixed(1)+'%':'—'),...sisCustomFieldDefs('students').map(f=>sisEsc(s.customFields?.[f.key]??'—')),(canEdit ? `<button class="secondary" onclick="sisEditStudent('${encodeURIComponent(s.id)}')">Edit</button> <button class="danger" onclick="sisDeleteStudent('${encodeURIComponent(s.id)}')">Delete</button>` : '<span class="muted">View only</span>') + ` <button class="secondary" onclick="SISExport.exportStudentReport('${encodeURIComponent(s.id)}')">Excel</button> <button class="secondary" onclick="SISExport.printStudentReport('${encodeURIComponent(s.id)}')">PDF</button>`]))}</section>`;
   }
 
   window.sisStudentTemplate = sisStudentTemplate;
@@ -160,25 +270,40 @@
     if (!id || !name) return alert('Admission Number and Student Name are required.');
     if (['__proto__','constructor','prototype'].includes(id)) return alert('This admission number is not valid.');
     if (group().students.some(s => String(s.id) === id)) return alert('This admission number already exists in the selected class.');
+    if (Object.entries(year().classes||{}).some(([className,data])=>className!==cls&&(data.students||[]).some(s=>String(s.id)===id))) return alert('This admission number already exists in another class.');
     const duplicateOtherClass = Object.entries(year().classes || {}).some(([className, classData]) => className !== cls && (classData.students || []).some(s => String(s.id) === id));
     if (duplicateOtherClass) return alert('This admission number is already used in another class for this academic year.');
+    const customFields=sisReadCustomFieldInputs('students');
+    for(const field of sisCustomFieldDefs('students'))if(field.required&&!String(customFields[field.key]??'').trim())return alert('Please enter the required field: '+field.label);
     group().students.push({
-      id, name, dob: $('sisStudentDob').value || '', gender: $('sisStudentGender').value || '',
-      parentName: $('sisParentName').value.trim(), parentPhone: $('sisParentPhone').value.trim(),
-      address: $('sisStudentAddress').value.trim(), parentEmail: $('sisParentEmail').value.trim()
+      id, name, dob: $('sisStudentDob').value || '', gender: $('sisStudentGender').value || '', religion: $('sisStudentReligion').value.trim() || '',
+      parentName: $('sisParentName').value.trim(), studentPhone: $('sisStudentPhone').value.trim(),
+      parentPhone: $('sisParentPhone').value.trim(), secondaryContact: $('sisSecondaryContact').value.trim(),
+      whatsappNumber: $('sisWhatsAppNumber').value.trim(), address: $('sisStudentAddress').value.trim(),
+      parentEmail: $('sisParentEmail').value.trim(), customFields
     });
     save(); render();
   };
   window.sisEditStudent = function (encodedId) {
     if (!sisCanEditClass()) return alert('You can edit only your assigned class.');
-    const id = decodeURIComponent(encodedId), student = group().students.find(s => String(s.id) === id);
-    if (!student) return;
-    const name = prompt('Student name', student.name); if (name === null || !name.trim()) return;
-    const parent = (prompt('Parent / Guardian name', student.parentName || '') ?? student.parentName) || '';
-    const phone = (prompt('Parent contact number', student.parentPhone || '') ?? student.parentPhone) || '';
-    const address = (prompt('Address', student.address || '') ?? student.address) || '';
-    student.name = name.trim(); student.parentName = parent; student.parentPhone = phone; student.address = address;
-    save(); render();
+    const id=decodeURIComponent(encodedId),student=group().students.find(s=>String(s.id)===id);
+    if(!student)return;
+    const name=prompt('Student name',student.name);if(name===null||!name.trim())return;
+    const dob=prompt('Date of birth (YYYY-MM-DD)',student.dob||'');if(dob===null)return;
+    const gender=prompt('Gender',student.gender||'');if(gender===null)return;
+    const religion=prompt('Religion',student.religion||'');if(religion===null)return;
+    const parent=(prompt('Parent / Guardian name',student.parentName||'')??student.parentName)||'';
+    const studentPhone=(prompt('Student contact number',student.studentPhone||'')??student.studentPhone)||'';
+    const phone=(prompt('Parent contact number',student.parentPhone||'')??student.parentPhone)||'';
+    const secondary=(prompt('Secondary contact number',student.secondaryContact||'')??student.secondaryContact)||'';
+    const whatsapp=(prompt('WhatsApp number',student.whatsappNumber||'')??student.whatsappNumber)||'';
+    const address=(prompt('Address',student.address||'')??student.address)||'';
+    const email=(prompt('Parent email',student.parentEmail||'')??student.parentEmail)||'';
+    student.customFields ||= {};
+    for(const field of sisCustomFieldDefs('students')){const value=prompt(field.label,student.customFields[field.key]??'');if(value===null)return;student.customFields[field.key]=value;}
+    student.name=name.trim();student.dob=dob;student.gender=gender;student.religion=religion.trim();student.parentName=parent;student.studentPhone=studentPhone;
+    student.parentPhone=phone;student.secondaryContact=secondary;student.whatsappNumber=whatsapp;student.address=address;student.parentEmail=email;
+    save();render();
   };
   window.sisDeleteStudent = function (encodedId) {
     if (!sisCanEditClass()) return alert('You can edit only your assigned class.');
@@ -212,7 +337,9 @@
         if (existing.has(id) || seen.has(id) || duplicateOtherClass) { errors.push(`Row ${i+1}: Duplicate Admission No ${id}.`); continue; }
         seen.add(id);
         const get = field => ix(field) >= 0 ? clean(row[ix(field)]) : '';
-        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), parentName:get('Parent Name'), parentPhone:get('Parent Phone'), address:get('Address'), parentEmail:get('Email') });
+        const customFields=Object.fromEntries(sisCustomFieldDefs('students').map(f=>[f.key,get(f.label)]));
+        for(const field of sisCustomFieldDefs('students'))if(field.required&&!String(customFields[field.key]??'').trim())errors.push('Row '+(i+1)+': '+field.label+' is required.');
+        pending.push({ id, name, dob:get('Date of Birth'), gender:get('Gender'), religion:get('Religion'), parentName:get('Parent Name'), studentPhone:get('Student Phone'), parentPhone:get('Parent Phone'), secondaryContact:get('Secondary Contact'), whatsappNumber:get('WhatsApp Number'), address:get('Address'), parentEmail:get('Email'), customFields });
       }
       if (errors.length) throw new Error(errors.slice(0,12).join('\n'));
       if (!pending.length) throw new Error('No valid student rows found.');
@@ -221,10 +348,35 @@
     } catch (error) { alert(`Student upload failed: ${error.message}`); }
   };
 
+
+  window.sisEditTeacherProfile=async function(encodedUsername){
+    if(!sisManager())return;
+    const username=decodeURIComponent(encodedUsername),record=(db.users||[]).find(x=>x.name===username);
+    if(!record)return alert('Staff account not found.');
+    const fullName=prompt('Full name',record.fullName||record.name);if(fullName===null)return;
+    const staffId=prompt('Staff ID',record.staffId||'');if(staffId===null)return;
+    const designation=prompt('Designation',record.designation||'');if(designation===null)return;
+    const phone=prompt('Phone',record.phone||'');if(phone===null)return;
+    const email=prompt('Email',record.email||'');if(email===null)return;
+    const subjects=prompt('Subjects (comma separated)',(record.subjects||[]).join(', '));if(subjects===null)return;
+    const address=prompt('Address',record.address||'');if(address===null)return;
+    const staffCategory=prompt('Staff category: teaching / non_academic / unclassified',record.staffCategory||'unclassified');if(staffCategory===null)return;
+    if(!['teaching','non_academic','unclassified'].includes(staffCategory.trim().toLowerCase()))return alert('Invalid staff category.');
+    try{
+      const result=await sisInvoke({action:'staff-profile-update',username,fullName,staffId,designation,phone,email,subjects,address,staffCategory:staffCategory.trim().toLowerCase()});
+      Object.assign(record,result.user||{fullName,staffId,designation,phone,email,subjects:subjects.split(',').map(x=>x.trim()).filter(Boolean),address,staffCategory:staffCategory.trim().toLowerCase()});
+      render();alert('Staff information updated.');
+    }catch(error){alert('Could not update staff information: '+error.message);}
+  };
+
   function sisTeacherInfoPage() {
-    const records = (db.users || []).filter(u => ['principal','teacher','class_teacher','assistant'].includes(u.role));
-    return `<section class="panel"><div class="sectionHead"><div><h2>Teacher Information</h2><p>${records.length} staff accounts available to your role</p></div><button class="secondary" onclick="window.print()">Print / Save PDF</button></div>
-      ${table(['Staff ID','Name','Role','Designation','Subjects','Assigned Classes','Phone','Email','Address'], records.map(u => [sisEsc(u.staffId || '—'),sisEsc(u.fullName || u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.designation || '—'),sisEsc((u.subjects || []).join(', ') || '—'),sisEsc((u.classes || []).join(', ') || 'All / View only'),sisEsc(u.phone || '—'),sisEsc(u.email || '—'),sisEsc(u.address || '—')]))}</section>`;
+    const records=(db.users||[]).filter(u=>['principal','teacher','class_teacher','assistant'].includes(u.role));
+    const headers=['Staff ID','Name','Role','Staff Category','Designation','Subjects','Assigned Classes','Phone','Email','Address',...sisCustomFieldDefs('teachers').map(f=>f.label),...(sisManager()?['Actions']:[])];
+    const rows=records.map(u=>{
+      const actions=sisManager()?'<button class="secondary" onclick="sisEditTeacherProfile(\''+encodeURIComponent(u.name)+'\')">Edit Profile</button> <button class="secondary" onclick="sisEditTeacherCustomFields(\''+encodeURIComponent(u.name)+'\')">Edit Extra Fields</button>':'—';
+      return [sisEsc(u.staffId||'—'),sisEsc(u.fullName||u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.staffCategory||'unclassified'),sisEsc(u.designation||'—'),sisEsc((u.subjects||[]).join(', ')||'—'),sisEsc((u.classes||[]).join(', ')||'All / View only'),sisEsc(u.phone||'—'),sisEsc(u.email||'—'),sisEsc(u.address||'—'),...sisCustomFieldDefs('teachers').map(f=>sisEsc(db.staffCustomData?.[u.name]?.[f.key]??'—')),...(sisManager()?[actions]:[])];
+    });
+    return '<section class="panel"><div class="sectionHead"><div><h2>Teacher Information</h2><p>'+records.length+' staff accounts · profile and custom information</p></div><button class="secondary" onclick="SISExport.printCurrent()">Print / Save PDF</button></div>'+table(headers,rows)+'</section>'+sisCustomFieldEditor('teachers');
   }
 
   function sisUsersPage() {
@@ -235,12 +387,13 @@
     const roleHtml = roleOptions.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
     const records = (db.users || []).filter(u => u.role !== 'admin');
     return `<section class="panel"><h2>Staff Account Management</h2><p>Create a Principal, Class Teacher, Teacher or Assistant account. Class Teacher accounts must have at least one assigned class.</p>
-      <div class="sis-form-grid">
-        <label>Username<input id="newuser" autocomplete="off" placeholder="e.g. teacher01"></label>
-        <label>Temporary Password<input id="newpass" type="password" autocomplete="new-password" placeholder="At least 6 characters"></label>
-        <label>Full Name<input id="newfull" placeholder="Staff full name"></label>
+      <form id="sisAccountForm" autocomplete="off" onsubmit="event.preventDefault();addUser()"><div class="sis-form-grid">
+        <label>Username<input id="newuser" type="text" autocomplete="off" placeholder="e.g. teacher01" pattern="[A-Za-z0-9._-]{1,48}" required></label>
+        <label>Temporary Password<input id="newpass" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required></label>
+        <label>Full Name<input id="newfull" type="text" placeholder="Staff full name" required></label>
         <label>Staff ID<input id="newstaff" placeholder="Staff ID"></label>
         <label>Role<select id="role">${roleHtml}</select></label>
+        <label>Staff Category<select id="newstaffcategory"><option value="teaching">Teaching Staff</option><option value="non_academic">Non-academic Staff</option><option value="unclassified">Unclassified</option></select></label>
         <label>Designation<input id="newdesignation" placeholder="e.g. Teacher"></label>
         <label>Phone<input id="newphone" placeholder="Contact number"></label>
         <label>Email<input id="newemail" type="email" placeholder="Optional email"></label>
@@ -248,9 +401,9 @@
         <label class="sis-span-2">Address<input id="newaddress" placeholder="Staff address"></label>
       </div>
       <div class="sis-class-assign"><b>Assign classes (Class Teacher only)</b><div>${classes.map(c => `<label><input type="checkbox" class="assign" value="${sisEsc(c)}"> ${sisEsc(c)}</label>`).join('')}</div></div>
-      <div class="tools"><button onclick="addUser()">Create / Update Account</button><button class="secondary" onclick="go('teacherBulk')">Bulk Upload Accounts</button></div>
+      <div class="tools"><button type="submit">Create / Update Account</button><button type="button" class="secondary" onclick="go('teacherBulk')">Bulk Upload Accounts</button></div></form>
     </section>
-    <section class="panel"><h3>Staff Directory</h3>${table(['Name','Username','Role','Classes','Staff ID','Phone','Email'], records.map(u => [sisEsc(u.fullName || u.name),sisEsc(u.name),sisEsc(sisRoleLabel(u.role)),sisEsc((u.classes || []).join(', ') || '—'),sisEsc(u.staffId || '—'),sisEsc(u.phone || '—'),sisEsc(u.email || '—')]))}</section>`;
+    <section class="panel"><h3>Staff Directory</h3>${table(['Name','Username','Role','Staff Category','Classes','Staff ID','Phone','Email'], records.map(u => [sisEsc(u.fullName || u.name),sisEsc(u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.staffCategory||'unclassified'),sisEsc((u.classes || []).join(', ') || '—'),sisEsc(u.staffId || '—'),sisEsc(u.phone || '—'),sisEsc(u.email || '—')]))}</section>`;
   }
 
   function sisLeaveTypeOptions() {
@@ -307,7 +460,7 @@
     }
   };
   window.sisSubmitLeave = async function () {
-    if (!user || !['teacher','class_teacher','assistant'].includes(user.role)) return alert('Only teaching staff can submit leave applications.');
+    if (!user || (!['teacher','class_teacher','assistant'].includes(user.role) && user.staffCategory !== 'non_academic')) return alert('Only active teaching or non-academic staff can submit leave applications.');
     const leaveType = $('sisLeaveType').value, fromDate = $('sisLeaveFrom').value;
     const toDate = leaveType === 'full_day' ? $('sisLeaveTo').value : fromDate;
     if (!fromDate || !toDate) return alert('Select the leave date(s).');
@@ -326,19 +479,24 @@
       const hours = (eh*60+em-sh*60-sm)/60;
       if (hours <= 0 || hours > 1) return alert('Short Leave must be more than 0 and no longer than 1 hour.');
     }
+    if(sisLeaveSubmitting)return;
+    sisLeaveSubmitting=true;
+    const submitButton=document.querySelector('.sis-leave-submit-button');
+    if(submitButton){submitButton.disabled=true;submitButton.textContent='Submitting…';}
     try {
       await sisInvoke(payload);
       await sisLoadLeaveData();
       alert('Leave application sent to the Principal.');
       page = 'myLeave'; render();
     } catch (error) { alert(`Leave application failed: ${error.message}`); }
+    finally { sisLeaveSubmitting=false; if(submitButton){submitButton.disabled=false;submitButton.textContent='Submit Leave Application';} }
   };
 
   function sisLeaveApplyPage() {
-    if (!['teacher','class_teacher','assistant'].includes(user.role)) return panel('Leave Application', 'This account does not submit staff leave applications.');
+    if (!['teacher','class_teacher','assistant'].includes(user.role) && user.staffCategory !== 'non_academic') return panel('Leave Application', 'This account does not submit staff leave applications.');
     const modeText = sisLeaveSettings.day_count_mode === 'calendar_days' ? 'Calendar Days' : sisLeaveSettings.day_count_mode === 'working_days' ? 'Working Days' : 'Not configured';
     const usage = sisShortLeaveUsage(new Date().toISOString().slice(0,10));
-    return `<section class="panel"><h2>Teacher Leave Application</h2><p>Applicant: <b>${sisEsc(user.fullName || user.name)}</b></p><div class="sis-form-grid">
+    return `<section class="panel"><h2>Staff Leave Application</h2><p>Applicant: <b>${sisEsc(user.fullName || user.name)}</b></p><div class="sis-form-grid">
       <label>Leave Type<select id="sisLeaveType" onchange="sisUpdateLeavePreview()">${sisLeaveTypeOptions()}</select></label>
       <label>Leave Category<select id="sisLeaveCategory">${sisCategoryOptions()}</select></label>
       <label>From Date<input id="sisLeaveFrom" type="date" onchange="sisUpdateLeavePreview()"></label>
@@ -347,32 +505,87 @@
       <label id="sisShortTimeWrap" style="display:none">Start Time<input id="sisLeaveStartTime" type="time" onchange="sisUpdateLeavePreview()"><span class="muted">End Time</span><input id="sisLeaveEndTime" type="time" onchange="sisUpdateLeavePreview()"></label>
       <label class="sis-span-2">Reason for Leave<textarea id="sisLeaveReason" rows="3" maxlength="1000" placeholder="Enter reason for leave"></textarea></label>
     </div><div class="sis-leave-preview"><b>Automatically calculated:</b> <span id="sisLeavePreview">${sisEsc(sisLeavePreview())}</span><small id="sisShortUsage">Monthly Short Leave: ${usage}/2 used or requested · ${Math.max(0,2-usage)} remaining</small><small>Short Leave: maximum 1 hour per occasion; 2 occasions per month.</small><small>Full Day calculation mode: ${modeText}.</small></div>
-      <div class="tools"><button onclick="sisSubmitLeave()">Submit Leave Application</button><button class="secondary" onclick="go('myLeave')">View My Leave History</button></div></section>`;
+      <div class="tools"><button class="sis-leave-submit-button" onclick="sisSubmitLeave()">Submit Leave Application</button><button class="secondary" onclick="go('myLeave')">View My Leave History</button></div></section>`;
   }
 
   function sisLeaveRowsTable(rows, showReview) {
-    return table(['Teacher','Type','Category','Date(s)','Duration','Reason','Status',...(showReview ? ['Action'] : ['Principal Comment'])], rows.map(x => {
-      const type = {full_day:'Full Day',half_day:'Half Day',short_leave:'Short Leave'}[x.leave_type] || x.leave_type;
-      const cat = {casual:'Casual',medical:'Medical',duty:'Duty',other:'Other'}[x.leave_category] || x.leave_category;
-      const duration = x.leave_type === 'short_leave' ? `${Number(x.duration_hours).toFixed(2)} h (${String(x.start_time||'').slice(0,5)}–${String(x.end_time||'').slice(0,5)})` : `${Number(x.duration_days).toFixed(2)} day(s)`;
-      const action = showReview && x.status === 'pending' ? `<button onclick="sisReviewLeave('${x.id}','approved')">Approve</button> <button class="danger" onclick="sisReviewLeave('${x.id}','rejected')">Reject</button>` : sisEsc(x.principal_comment || '—');
-      return [sisEsc(x.full_name || x.username),sisEsc(type),sisEsc(cat),`${sisDateLabel(x.from_date)}${x.to_date !== x.from_date ? ` – ${sisDateLabel(x.to_date)}` : ''}`,sisEsc(duration),sisEsc(x.reason),`<span class="sis-status ${sisEsc(x.status)}">${sisEsc(x.status)}</span>`,action];
-    }));
+    const headers=['Staff','Type','Category','Date(s)','Duration','Reason','Status',...(sisManager()?['Action']:['Principal Comment'])];
+    const data=rows.map(x=>{
+      const type={full_day:'Full Day',half_day:'Half Day',short_leave:'Short Leave'}[x.leave_type]||x.leave_type;
+      const cat={casual:'Casual',medical:'Medical',duty:'Duty',other:'Other'}[x.leave_category]||x.leave_category;
+      const duration=x.leave_type==='short_leave'?Number(x.duration_hours).toFixed(2)+' h ('+String(x.start_time||'').slice(0,5)+'–'+String(x.end_time||'').slice(0,5)+')':Number(x.duration_days).toFixed(2)+' day(s)';
+      let action=sisEsc(x.principal_comment||'—');
+      if(sisManager()){
+        action=(x.status==='pending'?'<button onclick="sisReviewLeave(\''+x.id+'\',\'approved\')">Approve</button> <button class="danger" onclick="sisReviewLeave(\''+x.id+'\',\'rejected\')">Reject</button> ':'')+
+          '<button class="secondary" onclick="sisAdminEditLeave(\''+x.id+'\')">Edit</button> <button class="danger" onclick="sisAdminDeleteLeave(\''+x.id+'\')">Delete</button>';
+      }
+      return [sisEsc(x.full_name||x.username),sisEsc(type),sisEsc(cat),sisDateLabel(x.from_date)+(x.to_date!==x.from_date?' – '+sisDateLabel(x.to_date):''),sisEsc(duration),sisEsc(x.reason),'<span class="sis-status '+sisEsc(x.status)+'">'+sisEsc(x.status)+'</span>',action];
+    });
+    return table(headers,data);
   }
-  window.sisReviewLeave = async function (id, status) {
-    if (!sisManager()) return alert('Only Principal or Admin can review leave.');
-    const comment = prompt(status === 'approved' ? 'Approval comment (optional)' : 'Reason for rejection (optional)', '') ?? '';
-    try { await sisInvoke({ action:'leave-review', id, status, comment }); await sisLoadLeaveData(); render(); }
-    catch (error) { alert(`Could not update leave application: ${error.message}`); }
-  };
 
-  function sisLeaveApprovalPage() {
-    if (!sisManager()) return '';
-    const pending = sisLeaveApplications.filter(x => x.status === 'pending');
-    const reviewed = sisLeaveApplications.filter(x => x.status !== 'pending');
-    return `<section class="panel"><div class="sectionHead"><div><h2>Principal – Leave Approval</h2><p>Review and approve or reject staff leave applications.</p></div><button class="secondary" onclick="sisLoadLeaveData().then(render)">Refresh</button></div><div class="sis-stats">${sisStat('Pending',pending.length,'Awaiting decision','⏳')}${sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved requests','✓')}${sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected requests','×')}</div></section>
-      <section class="panel"><h3>Pending Applications</h3>${pending.length ? sisLeaveRowsTable(pending,true) : '<p class="muted">No pending leave applications.</p>'}</section>
-      <section class="panel"><h3>Reviewed Applications</h3>${reviewed.length ? sisLeaveRowsTable(reviewed,false) : '<p class="muted">No reviewed applications yet.</p>'}</section>`;
+  window.sisReviewLeave=async function(id,status){
+    if(!sisManager())return alert('Only Principal or Admin can review leave.');
+    const comment=prompt(status==='approved'?'Approval comment (optional)':'Reason for rejection (optional)','')??'';
+    try{await sisInvoke({action:'leave-review',id,status,comment});await sisLoadLeaveData();await sisLoadNotifications();render();}
+    catch(error){alert('Could not update leave application: '+error.message);}
+  };
+  window.sisAdminAddLeave=async function(){
+    if(!sisManager())return;
+    const username=prompt('Staff username');if(!username)return;
+    const leaveType=prompt('Leave type: full_day, half_day, short_leave','full_day');if(!leaveType)return;
+    const category=prompt('Category: casual, medical, duty, other','casual');if(!category)return;
+    const fromDate=prompt('From date (YYYY-MM-DD)');if(!fromDate)return;
+    const toDate=(leaveType==='half_day'||leaveType==='short_leave')?fromDate:(prompt('To date (YYYY-MM-DD)',fromDate)||fromDate);
+    const reason=prompt('Reason');if(!reason)return;
+    let startTime='',endTime='',halfDaySession='';
+    if(leaveType==='half_day')halfDaySession=prompt('Session: morning or afternoon','morning')||'';
+    if(leaveType==='short_leave'){startTime=prompt('Start time (HH:MM)','08:00')||'';endTime=prompt('End time (HH:MM)','09:00')||'';}
+    try{await sisInvoke({action:'leave-admin-upsert',username,leaveType,category,fromDate,toDate,reason,startTime,endTime,halfDaySession,status:'pending'});await sisLoadLeaveData();render();alert('Leave record added.');}
+    catch(error){alert('Could not add leave record: '+error.message);}
+  };
+  window.sisAdminEditLeave=async function(id){
+    if(!sisManager())return;const row=sisLeaveApplications.find(x=>x.id===id);if(!row)return;
+    const leaveType=prompt('Leave type: full_day, half_day, short_leave',row.leave_type);if(leaveType===null)return;
+    const fromDate=prompt('From date (YYYY-MM-DD)',row.from_date);if(fromDate===null)return;
+    const toDate=(leaveType==='half_day'||leaveType==='short_leave')?fromDate:prompt('To date (YYYY-MM-DD)',row.to_date);if(toDate===null)return;
+    const category=prompt('Category: casual, medical, duty, other',row.leave_category);if(category===null)return;
+    const reason=prompt('Reason',row.reason);if(reason===null)return;
+    const status=prompt('Status: pending, approved, rejected',row.status);if(status===null)return;
+    const halfDaySession=leaveType==='half_day'?prompt('Session: morning or afternoon',row.half_day_session||'morning')||'':'';
+    const startTime=leaveType==='short_leave'?prompt('Start time (HH:MM)',String(row.start_time||'08:00').slice(0,5))||'':'';
+    const endTime=leaveType==='short_leave'?prompt('End time (HH:MM)',String(row.end_time||'09:00').slice(0,5))||'':'';
+    try{await sisInvoke({action:'leave-admin-upsert',id,leaveType,fromDate,toDate,category,reason,status,halfDaySession,startTime,endTime});await sisLoadLeaveData();render();alert('Leave record updated.');}
+    catch(error){alert('Could not update leave record: '+error.message);}
+  };
+  window.sisAdminDeleteLeave=async function(id){
+    if(!sisManager()||!confirm('Permanently delete this leave record?'))return;
+    try{await sisInvoke({action:'leave-admin-delete',id});await sisLoadLeaveData();render();}
+    catch(error){alert('Could not delete leave record: '+error.message);}
+  };
+  function sisLeaveFilteredRows() {
+    const query=String(sisLeaveFilter.query||'').toLowerCase();
+    return sisLeaveApplications.filter(x=>{
+      if(sisLeaveFilter.status!=='all'&&x.status!==sisLeaveFilter.status)return false;
+      if(sisLeaveFilter.type!=='all'&&x.leave_type!==sisLeaveFilter.type)return false;
+      const hay=[x.full_name,x.username,x.reason,x.leave_category,x.from_date,x.to_date].join(' ').toLowerCase();
+      return !query||hay.includes(query);
+    });
+  }
+  window.sisFilterLeaveApplications=function(){
+    sisLeaveFilter.query=$('sisLeaveSearch')?.value||'';
+    sisLeaveFilter.status=$('sisLeaveStatus')?.value||'all';
+    sisLeaveFilter.type=$('sisLeaveTypeFilter')?.value||'all';
+    const out=$('sisLeaveFilteredRows');
+    if(out){const rows=sisLeaveFilteredRows();out.innerHTML=rows.length?sisLeaveRowsTable(rows,true):'<p class="muted">No leave applications match these filters.</p>';}
+  };
+  function sisLeaveApprovalPage(){
+    if(!sisManager())return '';
+    const pending=sisLeaveApplications.filter(x=>x.status==='pending'),reviewed=sisLeaveApplications.filter(x=>x.status!=='pending');
+    const filtered=sisLeaveFilteredRows();
+    return '<section class="panel"><div class="sectionHead"><div><h2>Principal – Staff Leave Management</h2><p>Review, filter, add, edit and manage teaching and non-academic staff leave records.</p></div><div class="tools"><button class="secondary" onclick="sisLoadLeaveData().then(render)">Refresh</button><button onclick="sisAdminAddLeave()">Add Leave Record</button></div></div><div class="sis-stats">'+
+      sisStat('Pending',pending.length,'Awaiting decision','⏳')+sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved requests','✓')+sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected requests','×')+'</div></section>'+
+      '<section class="panel"><h3>Search & Filter Applications</h3><div class="sis-form-grid"><label>Search staff / reason<input id="sisLeaveSearch" type="search" value="'+sisEsc(sisLeaveFilter.query)+'" oninput="sisFilterLeaveApplications()" placeholder="Name, username or reason"></label><label>Status<select id="sisLeaveStatus" onchange="sisFilterLeaveApplications()"><option value="all" '+(sisLeaveFilter.status==='all'?'selected':'')+'>All statuses</option><option value="pending" '+(sisLeaveFilter.status==='pending'?'selected':'')+'>Pending</option><option value="approved" '+(sisLeaveFilter.status==='approved'?'selected':'')+'>Approved</option><option value="rejected" '+(sisLeaveFilter.status==='rejected'?'selected':'')+'>Rejected</option></select></label><label>Leave Type<select id="sisLeaveTypeFilter" onchange="sisFilterLeaveApplications()"><option value="all" '+(sisLeaveFilter.type==='all'?'selected':'')+'>All types</option><option value="full_day" '+(sisLeaveFilter.type==='full_day'?'selected':'')+'>Full Day</option><option value="half_day" '+(sisLeaveFilter.type==='half_day'?'selected':'')+'>Half Day</option><option value="short_leave" '+(sisLeaveFilter.type==='short_leave'?'selected':'')+'>Short Leave</option></select></label></div><div id="sisLeaveFilteredRows">'+(filtered.length?sisLeaveRowsTable(filtered,true):'<p class="muted">No leave applications match these filters.</p>')+'</div></section>';
   }
 
   function sisMyLeavePage() {
@@ -393,13 +606,13 @@
       byStaff.set(key,item);
     }
     const rows = [...byStaff.values()].sort((a,b)=>a.name.localeCompare(b.name));
-    return `<section class="panel"><div class="sectionHead"><div><h2>Staff Leave Reports</h2><p>Approved leave records · ${sisLeaveApplications.length} total applications</p></div><div class="tools"><button class="secondary" onclick="sisExportLeaveReport()">Download CSV</button><button onclick="window.print()">Print / Save PDF</button></div></div>
+    return `<section class="panel"><div class="sectionHead"><div><h2>Staff Leave Reports</h2><p>Approved leave records · ${sisLeaveApplications.length} total applications</p></div><div class="tools"><button class="secondary" onclick="sisExportLeaveReport()">Download CSV</button><button onclick="SISExport.printCurrent()">Print / Save PDF</button></div></div>
       <div class="sis-stats">${sisStat('Applications',sisLeaveApplications.length,'All statuses','🗂️')}${sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved','✓')}${sisStat('Pending',sisLeaveApplications.filter(x=>x.status==='pending').length,'Pending','⏳')}${sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected','×')}</div>
-      ${table(['Teacher','Full Day Requests','Half Days','Short Leave Occasions','Short Leave Hours','Approved Leave Days'],rows.map(x=>[sisEsc(x.name),x.full,x.half,x.short,x.hours.toFixed(2),x.days.toFixed(2)]))}
+      ${table(['Staff','Full Day Requests','Half Days','Short Leave Occasions','Short Leave Hours','Approved Leave Days'],rows.map(x=>[sisEsc(x.name),x.full,x.half,x.short,x.hours.toFixed(2),x.days.toFixed(2)]))}
       <h3>All Applications</h3>${sisLeaveRowsTable(sisLeaveApplications,false)}</section>`;
   }
   window.sisExportLeaveReport = function () {
-    const rows = [['Teacher','Username','Leave Type','Category','From','To','Days','Hours','Reason','Status','Principal Comment']];
+    const rows = [['Staff','Username','Leave Type','Category','From','To','Days','Hours','Reason','Status','Principal Comment']];
     for (const x of sisLeaveApplications) rows.push([x.full_name,x.username,x.leave_type,x.leave_category,x.from_date,x.to_date,x.duration_days,x.duration_hours,x.reason,x.status,x.principal_comment]);
     const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\r\n');
     download('SIS_Leave_Report.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
@@ -431,27 +644,81 @@
     catch (error) { alert(`Could not remove holiday: ${error.message}`); }
   };
 
+
+  function sisAcademicSettingsPage(){
+    if(!sisManager())return '';
+    const ranges=year().termDates||{};
+    const history=(db.termLockHistory||[]).filter(x=>Number(x.year)===Number(db.year)).slice().reverse().map(x=>[sisEsc(x.action),sisEsc('Term '+x.term),sisEsc(new Date(x.at).toLocaleString()),sisEsc(x.by),sisEsc(x.reason||'—')]);
+    return '<section class="panel"><h2>Academic Year & Term Calendar</h2><p>Set the academic year and official date range for each term. Monthly and term attendance summaries are calculated from saved attendance records.</p>'+
+      '<div class="sis-form-grid"><label>Academic Year<input id="sisAcademicYear" type="number" min="2026" max="2100" value="'+sisEsc(db.year)+'"></label><div class="tools"><button onclick="sisOpenAcademicYear()">Open Academic Year</button><button class="secondary" onclick="nextTerm()">Close Current Term & Lock</button><button class="secondary" onclick="sisUnlockTerm()">Unlock Term</button></div></div>'+
+      '<div class="sis-form-grid">'+[1,2,3].map(t=>'<label>Term '+t+' – Start<input id="sisTermStart'+t+'" type="date" value="'+sisEsc(ranges[t]?.start||'')+'"></label><label>Term '+t+' – End<input id="sisTermEnd'+t+'" type="date" value="'+sisEsc(ranges[t]?.end||'')+'"></label>').join('')+'</div>'+
+      '<div class="tools"><button onclick="sisSaveTermDates()">Save Term Dates</button></div><p class="muted">Academic Year '+sisEsc(db.year)+' · Three terms by default. SIS does not guess official school term dates.</p></section>'+
+      '<section class="panel"><h3>Term Lock / Unlock History</h3>'+(history.length?table(['Action','Term','Date','By','Reason'],history):'<p class="muted">No term lock history for this academic year.</p>')+'</section>';
+  }
+
+  window.sisUnlockTerm=function(){
+    if(!sisManager())return;
+    const target=Number(prompt('Which term should be unlocked? (1–3)',String(Math.max(1,Number(term)-1))));
+    if(![1,2,3].includes(target))return alert('Enter a term from 1 to 3.');
+    const reason=prompt('Reason for unlocking this term');if(reason===null||!reason.trim())return alert('A reason is required.');
+    if(!confirm('Unlock Term '+target+' for all classes?'))return;
+    classes.forEach(className=>{const g=group(className);g.locks ||= {};delete g.locks[target];g.active=Math.max(Number(g.active)||1,target);});
+    db.termLockHistory ||= [];
+    db.termLockHistory.push({year:db.year,action:'UNLOCK',term:target,at:new Date().toISOString(),by:user?.name||'Principal/Admin',reason:reason.trim()});
+    term=target;save();render();
+  };
+
+  window.sisOpenAcademicYear=function(){
+    if(!sisManager())return;
+    const value=Number($('sisAcademicYear')?.value);
+    if(!Number.isInteger(value)||value<2026||value>2100)return alert('Enter an academic year from 2026 to 2100.');
+    if(value===Number(db.year))return alert('This academic year is already open.');
+    if(!confirm('Open Academic Year '+value+'? Previous years will remain archived.'))return;
+    db.year=value;term=1;year();save();render();
+  };
+
+  window.sisSaveTermDates=function(){
+    if(!sisManager())return;
+    const ranges={};
+    for(const t of [1,2,3]){const start=$('sisTermStart'+t)?.value||'',end=$('sisTermEnd'+t)?.value||'';if(!start||!end||end<start)return alert('Enter valid start and end dates for all three terms.');ranges[t]={start,end};}
+    const ordered=[ranges[1],ranges[2],ranges[3]].sort((a,b)=>a.start.localeCompare(b.start));
+    if(ordered[0].end>=ordered[1].start||ordered[1].end>=ordered[2].start)return alert('Term date ranges must not overlap.');
+    const oldRanges=year().termDates||{};for(const t of [1,2,3]){if(classes.some(className=>locked(group(className),t))&&(oldRanges[t]?.start!==ranges[t].start||oldRanges[t]?.end!==ranges[t].end))return alert('Term '+t+' is locked for one or more classes. Unlock it before changing its official dates.');}
+    year().termDates=ranges;save();render();alert('Academic term dates saved.');
+  };
+
   const sisPages = {
     sisDashboard: sisDashboardPage,
+    schoolAnalytics: () => window.SISAnalytics ? window.SISAnalytics.render() : '<section class="panel"><p>Analytics module unavailable.</p></section>',
     studentInfo: sisStudentsPage,
     teacherInfo: sisTeacherInfoPage,
     leaveApply: sisLeaveApplyPage,
     myLeave: sisMyLeavePage,
     leaveApprovals: sisLeaveApprovalPage,
     leaveReports: sisLeaveReportsPage,
-    leaveSettings: sisLeaveSettingsPage
+    leaveSettings: sisLeaveSettingsPage,
+    notifications: sisNotificationsPage,
+    academicSettings: sisAcademicSettingsPage,
+    chat: () => window.SISChat ? window.SISChat.render() : '<section class="panel"><p>Staff Chat module is unavailable.</p></section>'
   };
 
   const sisBaseRender = render;
   render = function () {
+    const accountDraft=sisCaptureAccountDraft();
     sisBaseRender();
     if (!user) {
       sisLoginScreen();
       return;
     }
+    if(sisNotificationsUserId!==user.id){sisNotificationsUserId=user.id;sisNotifications=[];sisNotificationsLoaded=false;sisAutoBackupStarted=false;}
     sisAddNavigation();
+    if(!sisAutoBackupStarted&&sisManager()&&window.SISBackup){sisAutoBackupStarted=true;window.SISBackup.autoBackup().catch(error=>console.warn(error));}
+    if(!sisNotificationsLoaded&&!sisNotificationsLoading)sisLoadNotifications().then(()=>{if(user)sisUpdateNotificationBadge();});
+    if(!sisNotificationTimer)sisNotificationTimer=window.setInterval(()=>{if(user)sisLoadNotifications().then(()=>{if(user)sisUpdateNotificationBadge();});},60000);
+    if (page === 'backup') { $('main').innerHTML = sisTopBar() + (window.SISBackup ? window.SISBackup.render() : '<section class="panel"><p>Backup module unavailable.</p></section>'); document.body.dataset.page='backup'; if(window.SISBackup)window.SISBackup.mount(); return; }
     if (page === 'users') {
       $('main').innerHTML = sisTopBar() + sisUsersPage();
+      sisRestoreAccountDraft(accountDraft);
       return;
     }
     if (page === 'students' || page === 'studentInfo') {
@@ -473,7 +740,9 @@
       }
       $('main').innerHTML = sisTopBar() + sisPages[page]();
       document.body.dataset.page = page;
+      if (page === 'schoolAnalytics' && window.SISAnalytics) window.SISAnalytics.refreshSearch();
       if (page === 'leaveApply') sisUpdateLeavePreview();
+      if (page === 'chat' && window.SISChat) window.SISChat.mount();
     }
   };
 
