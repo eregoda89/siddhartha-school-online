@@ -27,6 +27,8 @@
   let sisLeaveLoaded = false;
   let sisLeaveLoading = false;
   let sisLeaveLoadError = '';
+  let sisLeaveSubmitting = false;
+  let sisLeaveFilter = { query: '', status: 'all', type: 'all' };
   let sisNotifications=[];
   let sisNotificationsUserId=null;
   let sisNotificationsLoaded=false;
@@ -458,7 +460,7 @@
     }
   };
   window.sisSubmitLeave = async function () {
-    if (!user || !['teacher','class_teacher','assistant'].includes(user.role)) return alert('Only teaching staff can submit leave applications.');
+    if (!user || (!['teacher','class_teacher','assistant'].includes(user.role) && user.staffCategory !== 'non_academic')) return alert('Only active teaching or non-academic staff can submit leave applications.');
     const leaveType = $('sisLeaveType').value, fromDate = $('sisLeaveFrom').value;
     const toDate = leaveType === 'full_day' ? $('sisLeaveTo').value : fromDate;
     if (!fromDate || !toDate) return alert('Select the leave date(s).');
@@ -477,19 +479,24 @@
       const hours = (eh*60+em-sh*60-sm)/60;
       if (hours <= 0 || hours > 1) return alert('Short Leave must be more than 0 and no longer than 1 hour.');
     }
+    if(sisLeaveSubmitting)return;
+    sisLeaveSubmitting=true;
+    const submitButton=document.querySelector('.sis-leave-submit-button');
+    if(submitButton){submitButton.disabled=true;submitButton.textContent='Submitting…';}
     try {
       await sisInvoke(payload);
       await sisLoadLeaveData();
       alert('Leave application sent to the Principal.');
       page = 'myLeave'; render();
     } catch (error) { alert(`Leave application failed: ${error.message}`); }
+    finally { sisLeaveSubmitting=false; if(submitButton){submitButton.disabled=false;submitButton.textContent='Submit Leave Application';} }
   };
 
   function sisLeaveApplyPage() {
-    if (!['teacher','class_teacher','assistant'].includes(user.role)) return panel('Leave Application', 'This account does not submit staff leave applications.');
+    if (!['teacher','class_teacher','assistant'].includes(user.role) && user.staffCategory !== 'non_academic') return panel('Leave Application', 'This account does not submit staff leave applications.');
     const modeText = sisLeaveSettings.day_count_mode === 'calendar_days' ? 'Calendar Days' : sisLeaveSettings.day_count_mode === 'working_days' ? 'Working Days' : 'Not configured';
     const usage = sisShortLeaveUsage(new Date().toISOString().slice(0,10));
-    return `<section class="panel"><h2>Teacher Leave Application</h2><p>Applicant: <b>${sisEsc(user.fullName || user.name)}</b></p><div class="sis-form-grid">
+    return `<section class="panel"><h2>Staff Leave Application</h2><p>Applicant: <b>${sisEsc(user.fullName || user.name)}</b></p><div class="sis-form-grid">
       <label>Leave Type<select id="sisLeaveType" onchange="sisUpdateLeavePreview()">${sisLeaveTypeOptions()}</select></label>
       <label>Leave Category<select id="sisLeaveCategory">${sisCategoryOptions()}</select></label>
       <label>From Date<input id="sisLeaveFrom" type="date" onchange="sisUpdateLeavePreview()"></label>
@@ -498,11 +505,11 @@
       <label id="sisShortTimeWrap" style="display:none">Start Time<input id="sisLeaveStartTime" type="time" onchange="sisUpdateLeavePreview()"><span class="muted">End Time</span><input id="sisLeaveEndTime" type="time" onchange="sisUpdateLeavePreview()"></label>
       <label class="sis-span-2">Reason for Leave<textarea id="sisLeaveReason" rows="3" maxlength="1000" placeholder="Enter reason for leave"></textarea></label>
     </div><div class="sis-leave-preview"><b>Automatically calculated:</b> <span id="sisLeavePreview">${sisEsc(sisLeavePreview())}</span><small id="sisShortUsage">Monthly Short Leave: ${usage}/2 used or requested · ${Math.max(0,2-usage)} remaining</small><small>Short Leave: maximum 1 hour per occasion; 2 occasions per month.</small><small>Full Day calculation mode: ${modeText}.</small></div>
-      <div class="tools"><button onclick="sisSubmitLeave()">Submit Leave Application</button><button class="secondary" onclick="go('myLeave')">View My Leave History</button></div></section>`;
+      <div class="tools"><button class="sis-leave-submit-button" onclick="sisSubmitLeave()">Submit Leave Application</button><button class="secondary" onclick="go('myLeave')">View My Leave History</button></div></section>`;
   }
 
   function sisLeaveRowsTable(rows, showReview) {
-    const headers=['Teacher','Type','Category','Date(s)','Duration','Reason','Status',...(sisManager()?['Action']:['Principal Comment'])];
+    const headers=['Staff','Type','Category','Date(s)','Duration','Reason','Status',...(sisManager()?['Action']:['Principal Comment'])];
     const data=rows.map(x=>{
       const type={full_day:'Full Day',half_day:'Half Day',short_leave:'Short Leave'}[x.leave_type]||x.leave_type;
       const cat={casual:'Casual',medical:'Medical',duty:'Duty',other:'Other'}[x.leave_category]||x.leave_category;
@@ -556,13 +563,29 @@
     try{await sisInvoke({action:'leave-admin-delete',id});await sisLoadLeaveData();render();}
     catch(error){alert('Could not delete leave record: '+error.message);}
   };
+  function sisLeaveFilteredRows() {
+    const query=String(sisLeaveFilter.query||'').toLowerCase();
+    return sisLeaveApplications.filter(x=>{
+      if(sisLeaveFilter.status!=='all'&&x.status!==sisLeaveFilter.status)return false;
+      if(sisLeaveFilter.type!=='all'&&x.leave_type!==sisLeaveFilter.type)return false;
+      const hay=[x.full_name,x.username,x.reason,x.leave_category,x.from_date,x.to_date].join(' ').toLowerCase();
+      return !query||hay.includes(query);
+    });
+  }
+  window.sisFilterLeaveApplications=function(){
+    sisLeaveFilter.query=$('sisLeaveSearch')?.value||'';
+    sisLeaveFilter.status=$('sisLeaveStatus')?.value||'all';
+    sisLeaveFilter.type=$('sisLeaveTypeFilter')?.value||'all';
+    const out=$('sisLeaveFilteredRows');
+    if(out){const rows=sisLeaveFilteredRows();out.innerHTML=rows.length?sisLeaveRowsTable(rows,true):'<p class="muted">No leave applications match these filters.</p>';}
+  };
   function sisLeaveApprovalPage(){
     if(!sisManager())return '';
     const pending=sisLeaveApplications.filter(x=>x.status==='pending'),reviewed=sisLeaveApplications.filter(x=>x.status!=='pending');
-    return '<section class="panel"><div class="sectionHead"><div><h2>Principal – Leave Approval</h2><p>Review, add, edit and manage staff leave records.</p></div><div class="tools"><button class="secondary" onclick="sisLoadLeaveData().then(render)">Refresh</button><button onclick="sisAdminAddLeave()">Add Leave Record</button></div></div><div class="sis-stats">'+
+    const filtered=sisLeaveFilteredRows();
+    return '<section class="panel"><div class="sectionHead"><div><h2>Principal – Staff Leave Management</h2><p>Review, filter, add, edit and manage teaching and non-academic staff leave records.</p></div><div class="tools"><button class="secondary" onclick="sisLoadLeaveData().then(render)">Refresh</button><button onclick="sisAdminAddLeave()">Add Leave Record</button></div></div><div class="sis-stats">'+
       sisStat('Pending',pending.length,'Awaiting decision','⏳')+sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved requests','✓')+sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected requests','×')+'</div></section>'+
-      '<section class="panel"><h3>Pending Applications</h3>'+(pending.length?sisLeaveRowsTable(pending,true):'<p class="muted">No pending leave applications.</p>')+'</section>'+
-      '<section class="panel"><h3>Reviewed Applications</h3>'+(reviewed.length?sisLeaveRowsTable(reviewed,false):'<p class="muted">No reviewed leave applications yet.</p>')+'</section>';
+      '<section class="panel"><h3>Search & Filter Applications</h3><div class="sis-form-grid"><label>Search staff / reason<input id="sisLeaveSearch" type="search" value="'+sisEsc(sisLeaveFilter.query)+'" oninput="sisFilterLeaveApplications()" placeholder="Name, username or reason"></label><label>Status<select id="sisLeaveStatus" onchange="sisFilterLeaveApplications()"><option value="all" '+(sisLeaveFilter.status==='all'?'selected':'')+'>All statuses</option><option value="pending" '+(sisLeaveFilter.status==='pending'?'selected':'')+'>Pending</option><option value="approved" '+(sisLeaveFilter.status==='approved'?'selected':'')+'>Approved</option><option value="rejected" '+(sisLeaveFilter.status==='rejected'?'selected':'')+'>Rejected</option></select></label><label>Leave Type<select id="sisLeaveTypeFilter" onchange="sisFilterLeaveApplications()"><option value="all" '+(sisLeaveFilter.type==='all'?'selected':'')+'>All types</option><option value="full_day" '+(sisLeaveFilter.type==='full_day'?'selected':'')+'>Full Day</option><option value="half_day" '+(sisLeaveFilter.type==='half_day'?'selected':'')+'>Half Day</option><option value="short_leave" '+(sisLeaveFilter.type==='short_leave'?'selected':'')+'>Short Leave</option></select></label></div><div id="sisLeaveFilteredRows">'+(filtered.length?sisLeaveRowsTable(filtered,true):'<p class="muted">No leave applications match these filters.</p>')+'</div></section>';
   }
 
   function sisMyLeavePage() {
@@ -585,11 +608,11 @@
     const rows = [...byStaff.values()].sort((a,b)=>a.name.localeCompare(b.name));
     return `<section class="panel"><div class="sectionHead"><div><h2>Staff Leave Reports</h2><p>Approved leave records · ${sisLeaveApplications.length} total applications</p></div><div class="tools"><button class="secondary" onclick="sisExportLeaveReport()">Download CSV</button><button onclick="SISExport.printCurrent()">Print / Save PDF</button></div></div>
       <div class="sis-stats">${sisStat('Applications',sisLeaveApplications.length,'All statuses','🗂️')}${sisStat('Approved',sisLeaveApplications.filter(x=>x.status==='approved').length,'Approved','✓')}${sisStat('Pending',sisLeaveApplications.filter(x=>x.status==='pending').length,'Pending','⏳')}${sisStat('Rejected',sisLeaveApplications.filter(x=>x.status==='rejected').length,'Rejected','×')}</div>
-      ${table(['Teacher','Full Day Requests','Half Days','Short Leave Occasions','Short Leave Hours','Approved Leave Days'],rows.map(x=>[sisEsc(x.name),x.full,x.half,x.short,x.hours.toFixed(2),x.days.toFixed(2)]))}
+      ${table(['Staff','Full Day Requests','Half Days','Short Leave Occasions','Short Leave Hours','Approved Leave Days'],rows.map(x=>[sisEsc(x.name),x.full,x.half,x.short,x.hours.toFixed(2),x.days.toFixed(2)]))}
       <h3>All Applications</h3>${sisLeaveRowsTable(sisLeaveApplications,false)}</section>`;
   }
   window.sisExportLeaveReport = function () {
-    const rows = [['Teacher','Username','Leave Type','Category','From','To','Days','Hours','Reason','Status','Principal Comment']];
+    const rows = [['Staff','Username','Leave Type','Category','From','To','Days','Hours','Reason','Status','Principal Comment']];
     for (const x of sisLeaveApplications) rows.push([x.full_name,x.username,x.leave_type,x.leave_category,x.from_date,x.to_date,x.duration_days,x.duration_hours,x.reason,x.status,x.principal_comment]);
     const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\r\n');
     download('SIS_Leave_Report.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
