@@ -3,7 +3,7 @@
   'use strict';
   const state = {
     groups: [], selected: { groupType: 'school', className: null },
-    messages: [], searchMode: false, active: false, timer: null, busy: false, error: '', health: null, healthUserId: null
+    messages: [], draft: '', searchMode: false, active: false, timer: null, busy: false, error: '', health: null, healthUserId: null
   };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -85,7 +85,7 @@
       '<button class="secondary" onclick="SISChat.refresh()">Refresh</button>' +
       '<button class="secondary" onclick="SISExport.exportChat()">Download Chat</button></div></div>' +
       '<div class="sis-chat-messages" id="sisChatMessages">' + messagesHtml() + '</div>' +
-      '<div class="sis-chat-compose noPrint"><textarea id="sisChatText" maxlength="4000" placeholder="Write a message (maximum 4000 characters)"></textarea>' +
+      '<div class="sis-chat-compose noPrint"><textarea id="sisChatText" maxlength="4000" oninput="SISChat.updateDraft(this.value)" placeholder="Write a message (maximum 4000 characters)">' + esc(state.draft) + '</textarea>' +
       '<div class="sis-chat-compose-foot"><label><input id="sisChatFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.docx,.xlsx,.pptx"> <small>Attachment: max 5 MB</small></label>' +
       '<button id="sisChatSend" onclick="SISChat.send()">Send</button></div>' + managerControls + '</div>' +
       '</section></div>' +
@@ -137,7 +137,7 @@
       if (!state.health?.ok) {
         state.groups = [];
         state.messages = [];
-        state.error = health.hint || 'Staff Chat setup is incomplete.';
+        state.error = state.health?.hint || 'Staff Chat setup is incomplete.';
       } else {
         await loadGroups();
         await loadMessages();
@@ -171,6 +171,7 @@
       reader.readAsDataURL(file);
     });
   }
+  function updateDraft(value) { state.draft = String(value || '').slice(0, 4000); }
   async function send() {
     if (state.busy) return;
     const message = document.getElementById('sisChatText')?.value || '';
@@ -180,23 +181,20 @@
     if (!message.trim() && !file) return alert('Write a message or attach a file.');
     if (file && file.size > 5 * 1024 * 1024) return alert('Attachments must be smaller than 5 MB.');
     const announcement = !!document.getElementById('sisChatAnnouncement')?.checked;
-    state.busy = true;
+    state.busy = true; state.draft = message;
     const sendButton = document.getElementById('sisChatSend');
     if (sendButton) { sendButton.disabled = true; sendButton.textContent = 'Sending…'; }
+    let sent = false;
     try {
-      const payload = {
-        action: 'chat-send', groupType: group.groupType,
-        className: group.className || null, message, isAnnouncement: announcement
-      };
-      if (file) {
-        payload.fileName = file.name;
-        payload.fileMime = file.type || 'application/octet-stream';
-        payload.fileBase64 = await readFileAsBase64(file);
-      }
+      const payload = { action: 'chat-send', groupType: group.groupType, className: group.className || null, message, isAnnouncement: announcement };
+      if (file) { payload.fileName = file.name; payload.fileMime = file.type || 'application/octet-stream'; payload.fileBase64 = await readFileAsBase64(file); }
       await invoke(payload);
+      sent = true; state.draft = '';
       await loadMessages();
     } catch (error) {
-      alert('Message could not be sent: ' + friendlyError(error));
+      state.error = sent ? 'Message sent, but the conversation could not refresh. Press Refresh. ' + friendlyError(error) : 'Message could not be sent: ' + friendlyError(error);
+      if (!sent) state.draft = message;
+      alert(state.error);
     } finally { state.busy = false; paint(); }
   }
   async function search() {
@@ -259,7 +257,7 @@
   }
   root.SISChat = {
     render, mount, stop, stopIfNotChat,
-    refresh: () => refresh(false), selectGroup, send, search,
+    refresh: () => refresh(false), selectGroup, send, search, updateDraft,
     openAttachment, deleteMessage, exportRows
   };
 })(window);
