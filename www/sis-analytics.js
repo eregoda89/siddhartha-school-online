@@ -50,10 +50,11 @@
     });
     const students = classRows.reduce((n, x) => n + x.group.students.length, 0);
     const staff = allStaffRows();
-    const teachers = staff.filter(x => ['teacher','class_teacher'].includes(x.role) && (x.staffCategory || 'unclassified') === 'teaching').length;
+    const teachers = staff.filter(x => x.staffCategory === 'teaching').length;
     const nonAcademic = staff.filter(x => x.staffCategory === 'non_academic').length;
     const principals = staff.filter(x => x.role === 'principal').length;
     const unclassified = staff.filter(x => !x.staffCategory || x.staffCategory === 'unclassified').length;
+    const totalStaff = staff.length;
     const weekly = core.weeklyAttendance(classRows.map(x => ({className:x.className,group:x.group})));
     const recentWeeks = weekly.slice(-12);
     const present = weekly.reduce((n,x)=>n+x.present,0);
@@ -71,6 +72,12 @@
       const attendanceRate = x.summary.attendance == null ? '—' : Number(x.summary.attendance).toFixed(1)+'%';
       return '<article class="sis-class-performance '+status+'"><div class="sis-class-performance-head"><b>'+esc(x.className)+'</b><span>'+label+'</span></div><div class="sis-class-performance-number">'+(avg == null ? '—' : Number(avg).toFixed(1))+'<small>සාමාන්‍යය</small></div><div class="sis-class-performance-meta"><span>සිසුන් '+x.group.students.length+'</span><span>විෂය සමත් '+rate+'</span><span>පැමිණීම '+attendanceRate+'</span></div><div class="sis-analytics-progress"><i style="width:'+Math.max(0,Math.min(100,Number(avg)||0))+'%"></i></div><div class="tools"><button class="secondary" onclick="jumpClass(\''+esc(x.className)+'\',\'report\')">පන්ති වාර්තාව</button><button class="secondary" onclick="jumpClass(\''+esc(x.className)+'\',\'charts\')">විෂය විශ්ලේෂණය</button></div></article>';
     }).join('');
+    const comparisonRows = classRows.map(x => [
+      esc(x.className), x.group.students.length, x.summary.avg == null ? '—' : Number(x.summary.avg).toFixed(1),
+      x.summary.rate == null ? '—' : x.summary.rate, x.summary.failed,
+      x.summary.completion == null ? '—' : x.summary.completion,
+      x.summary.attendance == null ? '—' : Number(x.summary.attendance).toFixed(1)+'%'
+    ]);
     const maxRecorded = Math.max(1,...recentWeeks.map(x=>x.recorded));
     const weekBars = recentWeeks.length ? recentWeeks.map(x=>'<div class="sis-week-row"><div><b>'+esc(x.weekStart)+'</b><small>'+x.present+' පැමිණි · '+x.absent+' නොපැමිණි</small></div><div class="sis-week-track"><i style="width:'+Math.max(0,Math.min(100,Number(x.rate)||0))+'%"></i></div><strong>'+(x.rate == null ? '—' : x.rate.toFixed(1)+'%')+'</strong></div>').join('') : '<p class="muted">තවම සතිපතා පැමිණීමේ දත්ත ඇතුළත් කර නැත.</p>';
     const subjectAgg = new Map();
@@ -86,7 +93,8 @@
     return '<section class="sis-analytics-hero"><div><small>SIDDHARTHA · SCHOOL INTELLIGENCE</small><h2>විදුහල්පති Dashboard</h2><p>'+esc(db.year)+' අධ්‍යයන වර්ෂය · Term '+term+' · සමස්ත පාසල් දත්ත</p></div><div class="sis-analytics-hero-actions"><button class="secondary" onclick="SISExport.printCurrent()">Print / PDF</button><button onclick="go(\'schoolAnalytics\')">Advanced Search & Analytics</button></div></section>'+
       '<div class="sis-analytics-stats">'+
         statCard('මුළු සිසුන්',students,'සියලු ශ්‍රේණි හා පන්ති','🎓')+
-        statCard('ගුරුවරුන්',teachers,'Teacher + Class Teacher','👩‍🏫')+
+        statCard('ගුරුවරුන්',teachers,'Teaching category staff','👩‍🏫')+
+        statCard('මුළු කාර්ය මණ්ඩලය',totalStaff,'සියලු Staff Directory records','🧑‍💼')+
         statCard('අනධ්‍යයන කාර්ය මණ්ඩලය',nonAcademic,'වර්ගීකරණය කළ කාර්ය මණ්ඩලය','👥')+
         statCard('විදුහල්පතිවරු',principals,'Principal accounts','🏫')+
         statCard('වර්ගීකරණය නොකළ Staff',unclassified,'Staff Directory තුළ වර්ගය සකසන්න','⚙','warning')+
@@ -95,7 +103,7 @@
         statCard('විෂය සටහන්',classRows.reduce((n,x)=>n+x.summary.entered,0),'තෝරාගත් Term '+term,'📝')
       +'</div>'+
       '<section class="panel sis-analytics-panel">'+sectionTitle('පන්ති කාර්ය සාධනය','කොළ: පන්ති සාමාන්‍යය 60 හෝ වැඩි · රතු: 60ට අඩු · අළු: ප්‍රමාණවත් ලකුණු දත්ත නැත.')+'<div class="sis-class-performance-grid">'+performanceRows+'</div></section>'+
-      '<section class="panel sis-analytics-panel">'+sectionTitle('සතියෙන් සතියට පාසලේ පැමිණීම','Daily attendance සහ saved weekly attendance දෙකම එකම වාර්තාවකට එකතු කර ඇත; එකම සතිය දෙවරක් ගණනය නොවේ.')+'<div class="sis-week-list">'+weekBars+'</div><p class="muted">සමස්ත පැමිණීම: '+(schoolRate == null ? 'දත්ත නැත' : schoolRate.toFixed(1)+'%')+' · පැමිණි '+present+' · නොපැමිණි '+absent+' · සති '+weekly.length+'</p></section>'+
+      '<section class="panel sis-analytics-panel">'+sectionTitle('පන්ති සංසන්දනාත්මක වාර්තාව','සිසුන් ගණන, සාමාන්‍ය ලකුණු, සමත් ප්‍රතිශතය, අවධානය අවශ්‍ය සිසුන්, ලකුණු සම්පූර්ණතාව සහ පැමිණීම එකම වගුවක.')+tableHtml(['පන්තිය','සිසුන්','සාමාන්‍යය','සමත් %','අවධානය අවශ්‍ය සිසුන්','ලකුණු සම්පූර්ණතාව','පැමිණීම'],comparisonRows)+'</section>'+\n      '<section class="panel sis-analytics-panel">'+sectionTitle('සතියෙන් සතියට පාසලේ පැමිණීම','Daily attendance සහ saved weekly attendance දෙකම එකම වාර්තාවකට එකතු කර ඇත; එකම සතිය දෙවරක් ගණනය නොවේ.')+'<div class="sis-week-list">'+weekBars+'</div><p class="muted">සමස්ත පැමිණීම: '+(schoolRate == null ? 'දත්ත නැත' : schoolRate.toFixed(1)+'%')+' · පැමිණි '+present+' · නොපැමිණි '+absent+' · සති '+weekly.length+'</p></section>'+
       '<div class="sis-analytics-two">'+
         '<section class="panel sis-analytics-panel">'+sectionTitle('ස්ත්‍රී / පුරුෂ විශ්ලේෂණය','Student records හි Gender field අනුව.')+tableHtml(['Gender','සිසුන් ගණන'],genderRows)+'</section>'+
         '<section class="panel sis-analytics-panel">'+sectionTitle('ආගම අනුව සිසුන්','Religion field සටහන් කර ඇති සිසුන්ගේ ගණන; සඳහන් නැති දත්ත වෙනම පෙන්වයි.')+tableHtml(['ආගම','සිසුන් ගණන'],religionRows)+'</section>'+
@@ -144,12 +152,13 @@
   function searchControls() {
     const religions = [...new Set(allStudentRows().map(x=>religionOf(x.student)).filter(Boolean))].sort();
     const subjects = subjectList();
+    const genders = [...new Set(allStudentRows().map(x => String(x.student.gender || '').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     return '<section class="panel sis-analytics-panel"><div class="sis-analytics-section-title"><div><h3>පාසල් දත්ත සෙවීම · Advanced Search</h3><p>සිසුන්, ගුරුවරුන් සහ අනධ්‍යයන කාර්ය මණ්ඩලය සඳහා අවශ්‍ය filter තෝරන්න.</p></div></div>'+
       '<div class="sis-analytics-filter-grid">'+
         '<label>දත්ත වර්ගය<select id="sisSearchKind" onchange="SISAnalytics.refreshSearch()"><option value="students">සිසුන්</option><option value="teachers">ගුරුවරුන්</option><option value="nonacademic">අනධ්‍යයන කාර්ය මණ්ඩලය</option><option value="allStaff">සියලු Staff</option></select></label>'+
         '<label>නම / අංකය / දුරකථනය<input id="sisSearchQuery" type="search" placeholder="Search..." oninput="SISAnalytics.refreshSearch()"></label>'+
         '<label>පන්තිය<select id="sisSearchClass" onchange="SISAnalytics.refreshSearch()">'+optionList(classes,searchState.className,'සියලු පන්ති')+'</select></label>'+
-        '<label class="sis-student-filter">ස්ත්‍රී / පුරුෂ<select id="sisSearchGender" onchange="SISAnalytics.refreshSearch()">'+optionList(['Male','Female','Other'],'all','සියල්ල')+'</select></label>'+
+        '<label class="sis-student-filter">ස්ත්‍රී / පුරුෂ<select id="sisSearchGender" onchange="SISAnalytics.refreshSearch()">'+optionList(genders,'all','සියල්ල')+'</select></label>'+
         '<label class="sis-student-filter">ආගම<select id="sisSearchReligion" onchange="SISAnalytics.refreshSearch()">'+optionList(religions,'all','සියලු ආගම්')+'</select></label>'+
         '<label class="sis-student-filter">විෂය කාණ්ඩය<select id="sisSearchSubjectCategory" onchange="SISAnalytics.refreshSearch()"><option value="all">සියලු කාණ්ඩ</option><option value="aesthetic">සෞන්දර්ය</option><option value="languages">භාෂා</option><option value="commerce">වාණිජ</option><option value="scienceTech">විද්‍යා / තාක්ෂණ</option><option value="humanities">මානව ශාස්ත්‍ර</option><option value="other">වෙනත්</option></select></label>'+
         '<label class="sis-student-filter">විෂය<select id="sisSearchSubject" onchange="SISAnalytics.refreshSearch()">'+optionList(subjects,'all','සියලු විෂය')+'</select></label>'+
@@ -184,8 +193,8 @@
         if(q&&!searchable.includes(q))continue;
         found.push({row,subjects,religion});
       }
-      lastSearchRows=[['Admission No','Student Name','Class','Gender','Religion','Selected Subjects'],...found.map(x=>[x.row.student.id,x.row.student.name,x.row.className,x.row.student.gender||'',x.religion,x.subjects.join('; ')])];
-      out.innerHTML='<p><b>'+found.length+'</b> සිසුන් හමු විය.</p>'+tableHtml(['Admission No','Student Name','Class','Gender','Religion','තෝරාගත් විෂය'],found.map(x=>[esc(x.row.student.id),esc(x.row.student.name),esc(x.row.className),esc(x.row.student.gender||'—'),esc(x.religion||'සඳහන් නැත'),esc(x.subjects.join(', ')||'—')]));
+      lastSearchRows=[['Admission No','Student Name','Class','Gender','Religion','Parent / Guardian','Student Phone','Parent Phone','Selected Subjects'],...found.map(x=>[x.row.student.id,x.row.student.name,x.row.className,x.row.student.gender||'',x.religion,x.row.student.parentName||'',x.row.student.studentPhone||'',x.row.student.parentPhone||'',x.subjects.join('; ')])];
+      out.innerHTML='<p><b>'+found.length+'</b> සිසුන් හමු විය.</p>'+tableHtml(['Admission No','Student Name','Class','Gender','Religion','Parent / Guardian','Student Phone','Parent Phone','තෝරාගත් විෂය'],found.map(x=>[esc(x.row.student.id),esc(x.row.student.name),esc(x.row.className),esc(x.row.student.gender||'—'),esc(x.religion||'සඳහන් නැත'),esc(x.row.student.parentName||'—'),esc(x.row.student.studentPhone||'—'),esc(x.row.student.parentPhone||'—'),esc(x.subjects.join(', ')||'—')]));
     } else {
       const found=allStaffRows().filter(staff=>{
         if(searchState.kind==='teachers'&&(!['teacher','class_teacher'].includes(staff.role)||staff.staffCategory!=='teaching'))return false;
