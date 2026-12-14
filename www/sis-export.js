@@ -86,8 +86,9 @@
   function studentFields(){return Array.isArray(db.customFields?.students)?db.customFields.students:[];}
   function studentRows(g){
     const fields=studentFields();
-    return [['Admission No','Student Name','Date of Birth','Gender','Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email',...fields.map(f=>f.label)],
-      ...g.students.map(s=>[s.id,s.name,s.dob||'',s.gender||'',s.parentName||'',s.studentPhone||'',s.parentPhone||'',s.secondaryContact||'',s.whatsappNumber||'',s.address||'',s.parentEmail||'',...fields.map(f=>s.customFields?.[f.key]??'')])];
+    const includeReligion=typeof user!=='undefined'&&['admin','principal'].includes(user?.role);
+    return [['Admission No','Student Name','Date of Birth','Gender',...(includeReligion?['Religion']:[]),'Parent / Guardian','Student Phone','Parent Phone','Secondary Contact','WhatsApp Number','Address','Parent Email',...fields.map(f=>f.label)],
+      ...g.students.map(s=>[s.id,s.name,s.dob||'',s.gender||'',...(includeReligion?[s.religion||'']:[]),s.parentName||'',s.studentPhone||'',s.parentPhone||'',s.secondaryContact||'',s.whatsappNumber||'',s.address||'',s.parentEmail||'',...fields.map(f=>s.customFields?.[f.key]??'')])];
   }
   async function exportCurrentStudents(){
     try{if(!user||(!['admin','principal'].includes(user.role)&&!allowed().includes(cls)))throw new Error('You do not have access to this class.');const g=group();await downloadSheets([{name:cls+' Students',rows:studentRows(g)}],'SIS-Class-'+cls+'-Students-'+db.year+'-'+new Date().toISOString().slice(0,10)+'.xlsx');setStatus('Class student register downloaded.');return true;}
