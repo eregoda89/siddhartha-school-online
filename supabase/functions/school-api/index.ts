@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { lockedTermEditError } from '../_shared/term-lock-core.mjs';
+import { calculateShortLeaveHours } from '../_shared/leave-core.mjs';
 import { normalizeChatGroup, canAccessChatGroup, canManageChatGroup, validateChatMessage, sanitizeAttachment, ALLOWED_CLASSES as CHAT_ALLOWED_CLASSES } from '../_shared/chat-core.mjs';
 
 const ALLOWED_CLASSES = [
@@ -50,15 +51,18 @@ function profileView(row: any) {
     designation: row.designation || '',
     subjects: row.subjects || [],
     address: row.address || '',
+    staffCategory: row.staff_category || 'unclassified',
   };
 }
 
 function validateAccount(account: any, bulk = false) {
   const username = String(account?.username || '').trim().toLowerCase();
   const role = String(account?.role || '').toLowerCase();
+  const staffCategory = String(account?.staffCategory || 'unclassified').trim().toLowerCase();
   const classes = Array.isArray(account?.classes) ? account.classes.filter((x: unknown) => typeof x === 'string') : [];
   if (!/^[a-z0-9._-]{1,48}$/.test(username)) throw new Error('Invalid username. Use English letters, numbers, dot, underscore or hyphen.');
   if (!['admin', 'principal', 'class_teacher', 'teacher', 'assistant'].includes(role)) throw new Error('Invalid account role.');
+  if (!['teaching', 'non_academic', 'unclassified'].includes(staffCategory)) throw new Error('Invalid staff category.');
   if (bulk && role === 'admin') throw new Error('Administrator accounts cannot be bulk uploaded.');
   if (role === 'class_teacher' && classes.length === 0) throw new Error(`Assign at least one class to ${username}.`);
   if (classes.some((className: string) => !ALLOWED_CLASSES.includes(className))) throw new Error(`Invalid class assignment for ${username}.`);
@@ -68,6 +72,7 @@ function validateAccount(account: any, bulk = false) {
   return {
     username,
     role,
+    staff_category: staffCategory,
     classes,
     full_name: String(account.fullName || username).trim(),
     staff_id: String(account.staffId || '').trim(),
@@ -459,7 +464,7 @@ Deno.serve(async (req) => {
 
     const listProfiles = async () => {
       const { data, error } = await service.from('school_profiles')
-        .select('user_id,username,full_name,role,classes,staff_id,phone,contact_email,designation,subjects,address,active')
+        .select('user_id,username,full_name,role,classes,staff_id,phone,contact_email,designation,subjects,address,staff_category,active')
         .eq('active', true).order('username');
       if (error) throw error;
       return (data || []).map(profileView);
@@ -550,6 +555,8 @@ Deno.serve(async (req) => {
       const email=String(body?.email||'').trim();
       if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:'Enter a valid email address.'},400);
       const subjects=Array.isArray(body?.subjects)?body.subjects.map((x:unknown)=>String(x).trim()).filter(Boolean):String(body?.subjects||'').split(/[;,|]+/).map((x:string)=>x.trim()).filter(Boolean);
+      const staffCategory=String(body?.staffCategory||'unclassified').trim().toLowerCase();
+      if(!['teaching','non_academic','unclassified'].includes(staffCategory))return json({error:'Invalid staff category.'},400);
       const updates={
         full_name:String(body?.fullName||username).trim().slice(0,160),
         staff_id:String(body?.staffId||'').trim().slice(0,80),
@@ -557,6 +564,7 @@ Deno.serve(async (req) => {
         phone:String(body?.phone||'').trim().slice(0,40),
         contact_email:email.slice(0,180),
         subjects,
+        staff_category:staffCategory,
         address:String(body?.address||'').trim().slice(0,500),
         updated_at:new Date().toISOString()
       };
@@ -694,8 +702,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'leave-submit') {
-      if (!['teacher', 'class_teacher', 'assistant'].includes(profileRow.role)) {
-        return json({ error: 'Only teaching staff can submit a leave application.' }, 403);
+      if (!['teacher', 'class_teacher', 'assistant'].includes(profileRow.role) && profileRow.staff_category !== 'non_academic') {
+        return json({ error: 'Only active teaching or non-academic staff can submit a leave application.' }, 403);
       }
       const leaveType = String(body?.leaveType || '');
       const category = String(body?.category || '');
@@ -742,9 +750,8 @@ Deno.serve(async (req) => {
         if (fromDate !== toDate) return json({ error: 'Short Leave must be for one date only.' }, 400);
         startTime = String(body?.startTime || '');
         endTime = String(body?.endTime || '');
-        const startMinutes = timeMinutes(startTime);
-        const endMinutes = timeMinutes(endTime);
-        durationHours = (endMinutes - startMinutes) / 60;
+        try { durationHours = calculateShortLeaveHours(startTime, endTime); }
+        catch (error) { return json({ error: error.message || 'Enter valid Short Leave times.' }, 400); }
         if (durationHours <= 0) return json({ error: 'The end time must be later than the start time.' }, 400);
         if (durationHours > 1) return json({ error: 'Short Leave is limited to a maximum of 1 hour.' }, 400);
         shortLeaveMonth = `${fromDate.slice(0, 7)}-01`;
@@ -817,7 +824,7 @@ Deno.serve(async (req) => {
       }else{
         if(fromDate!==toDate)return json({error:'Short Leave must be for one date only.'},400);
         startTime=String(body?.startTime||existing?.start_time||'');endTime=String(body?.endTime||existing?.end_time||'');
-        durationHours=(timeMinutes(endTime)-timeMinutes(startTime))/60;
+        try{durationHours=calculateShortLeaveHours(startTime,endTime);}catch(error){return json({error:error.message||'Enter valid Short Leave times.'},400);}
         if(durationHours<=0||durationHours>1)return json({error:'Short Leave must be greater than 0 and no more than 1 hour.'},400);
         shortLeaveMonth=fromDate.slice(0,7)+'-01';
         const {data:used,error:usedError}=await service.from('leave_applications').select('id,short_leave_slot').eq('user_id',target.user_id).eq('leave_type','short_leave').eq('short_leave_month',shortLeaveMonth).in('status',['pending','approved']);
