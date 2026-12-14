@@ -40,6 +40,9 @@ const ui=fs.readFileSync(new URL('../www/sis-analytics.js',import.meta.url),'utf
 const sis=fs.readFileSync(new URL('../www/sis-v4.js',import.meta.url),'utf8');
 assert.ok(ui.includes('religionOf')&&ui.includes('subjectCountTable'),'School analytics must include religion and subject selection analysis.');
 assert.ok(ui.includes('sisSearchKind')&&ui.includes('nonacademic'),'Advanced search must include student, teacher and non-academic staff datasets.');
+assert.ok(ui.includes('classComparisonHtml')&&ui.includes('පන්ති සංසන්දනාත්මක වාර්තාව'),'Principal dashboard must include a class comparison table.');
+assert.ok(ui.includes("staff.filter(x => x.staffCategory === 'teaching')")&&ui.includes("statCard('මුළු කාර්ය මණ්ඩලය'"),'Dashboard must report teaching and total staff counts.');
+assert.ok(ui.includes("const genders = [...new Set(allStudentRows()")&&ui.includes('Parent / Guardian'),'Search must use recorded gender options and show guardian/contact details.');
 assert.ok(sis.includes("schoolAnalytics: () => window.SISAnalytics"),'School Analytics must be reachable from SIS navigation.');
 assert.ok(sis.includes("Religion<input id=\"sisStudentReligion\""),'Student records must support religion data.');
 console.log('SIS 4.3.0 school analytics and attendance aggregation tests passed.');

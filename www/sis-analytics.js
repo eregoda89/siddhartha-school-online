@@ -37,6 +37,18 @@
   function sectionTitle(title, subtitle) {
     return '<div class="sis-analytics-section-title"><div><h3>'+title+'</h3><p>'+subtitle+'</p></div></div>';
   }
+  function classComparisonHtml(classRows) {
+    const headers = ['පන්තිය','සිසුන්','සාමාන්‍යය','සමත් %','අවධානය අවශ්‍ය සිසුන්','ලකුණු සම්පූර්ණතාව','පැමිණීම'];
+    const rows = classRows.map(x => [
+      esc(x.className), x.group.students.length,
+      x.summary.avg == null ? '—' : Number(x.summary.avg).toFixed(1),
+      x.summary.rate == null ? '—' : x.summary.rate,
+      x.summary.failed,
+      x.summary.completion == null ? '—' : x.summary.completion,
+      x.summary.attendance == null ? '—' : Number(x.summary.attendance).toFixed(1)+'%'
+    ]);
+    return '<section class="panel sis-analytics-panel">'+sectionTitle('පන්ති සංසන්දනාත්මක වාර්තාව','සිසුන් ගණන, සාමාන්‍ය ලකුණු, සමත් ප්‍රතිශතය, අවධානය අවශ්‍ය සිසුන්, ලකුණු සම්පූර්ණතාව සහ පැමිණීම එකම වගුවක.')+tableHtml(headers,rows)+'</section>';
+  }
   function dashboard() {
     if (!isManager()) {
       const g = group(cls);
@@ -97,6 +109,7 @@
         statCard('විෂය සටහන්',classRows.reduce((n,x)=>n+x.summary.entered,0),'තෝරාගත් Term '+term,'📝')
       +'</div>'+
       '<section class="panel sis-analytics-panel">'+sectionTitle('පන්ති කාර්ය සාධනය','කොළ: පන්ති සාමාන්‍යය 60 හෝ වැඩි · රතු: 60ට අඩු · අළු: ප්‍රමාණවත් ලකුණු දත්ත නැත.')+'<div class="sis-class-performance-grid">'+performanceRows+'</div></section>'+
+      classComparisonHtml(classRows)+
       '<section class="panel sis-analytics-panel">'+sectionTitle('සතියෙන් සතියට පාසලේ පැමිණීම','Daily attendance සහ saved weekly attendance දෙකම එකම වාර්තාවකට එකතු කර ඇත; එකම සතිය දෙවරක් ගණනය නොවේ.')+'<div class="sis-week-list">'+weekBars+'</div><p class="muted">සමස්ත පැමිණීම: '+(schoolRate == null ? 'දත්ත නැත' : schoolRate.toFixed(1)+'%')+' · පැමිණි '+present+' · නොපැමිණි '+absent+' · සති '+weekly.length+'</p></section>'+
       '<div class="sis-analytics-two">'+
         '<section class="panel sis-analytics-panel">'+sectionTitle('ස්ත්‍රී / පුරුෂ විශ්ලේෂණය','Student records හි Gender field අනුව.')+tableHtml(['Gender','සිසුන් ගණන'],genderRows)+'</section>'+
