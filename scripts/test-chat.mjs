@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   ALLOWED_CLASSES,
   normalizeChatGroup,
@@ -46,4 +47,7 @@ assert.throws(() => sanitizeAttachment('script.exe', 'application/octet-stream',
 assert.throws(() => sanitizeAttachment('notes.pdf', 'image/png', 100), /does not match/);
 assert.throws(() => sanitizeAttachment('notes.pdf', 'application/pdf', 5 * 1024 * 1024 + 1), /5 MB/);
 
-console.log('SIS 4.2.0 chat authorization and validation tests passed.');
+const chatUI = fs.readFileSync(new URL('../www/sis-chat.js', import.meta.url), 'utf8');
+assert.ok(chatUI.includes('state.health?.hint') && !chatUI.includes('state.error = health.hint'), 'Chat health failure must not reference an out-of-scope variable.');
+assert.ok(chatUI.includes('SISChat.updateDraft') && chatUI.includes('state.draft = message'), 'Chat text drafts must survive failed sends.');
+console.log('SIS 4.3.0 chat authorization, health-check and draft-preservation tests passed.');

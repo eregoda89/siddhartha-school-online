@@ -45,8 +45,8 @@ assert.ok(chatUI.includes("action: 'chat-health'")&&chatUI.includes('state.healt
 assert.ok(chatUI.includes('state.healthUserId!==id'),'Staff Chat diagnostics must refresh when a different staff account signs in.');
 assert.ok(chatAPI.includes("action === 'chat-health'"),'School API must expose the Staff Chat health check.');
 assert.ok(chatAPI.includes('lockedTermEditError'),'The server must reject edits to locked term records.');
-assert.equal(pkg.version,'4.2.1','Patch version must be 4.2.1.');
-assert.ok(exporter.includes('Siddhartha Information System · 4.2.1'),'Printed documents must display the current SIS version.');
+assert.equal(pkg.version,'4.3.0','Patch version must be 4.3.0.');
+assert.ok(exporter.includes('Siddhartha Information System · 4.3.0'),'Printed documents must display the current SIS version.');
 
 const lockedClass={
   locks:{1:true},
@@ -74,4 +74,4 @@ const unlockedClass=structuredClone(lockedClass);unlockedClass.locks={};
 const noDatesLock={...structuredClone(unlockedClass),locks:{1:true}};
 assert.match(lockedTermEditError(unlockedClass,noDatesLock,{}, {},'10-A'),/dates/i,'The server must reject locking a term without official dates.');
 
-console.log('SIS 4.2.1 account UI, Principal dashboard, student tables, chat diagnostics and term-lock tests passed.');
+console.log('SIS 4.3.0 account UI, Principal dashboard, student tables, chat diagnostics and term-lock tests passed.');
