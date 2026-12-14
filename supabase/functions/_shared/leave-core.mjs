@@ -1,4 +1,4 @@
-export function validISODate(value) {
+export function timeMinutes(value) {
   const time = String(value || '');
   if (!/^\d{2}:\d{2}$/.test(time)) throw new Error('Enter a valid start and end time.');
   const parts = time.split(':').map(Number);
@@ -7,8 +7,8 @@ export function validISODate(value) {
 }
 
 export function calculateShortLeaveHours(startTime, endTime) {
-  const start = validISODate(startTime);
-  const end = validISODate(endTime);
+  const start = timeMinutes(startTime);
+  const end = timeMinutes(endTime);
   const hours = (end - start) / 60;
   if (hours <= 0) throw new Error('The end time must be later than the start time.');
   if (hours > 1) throw new Error('Short Leave is limited to a maximum of 1 hour.');

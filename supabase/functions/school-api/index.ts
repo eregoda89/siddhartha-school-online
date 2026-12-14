@@ -751,7 +751,7 @@ Deno.serve(async (req) => {
         startTime = String(body?.startTime || '');
         endTime = String(body?.endTime || '');
         try { durationHours = calculateShortLeaveHours(startTime, endTime); }
-        catch (error) { return json({ error: error.message || 'Enter valid Short Leave times.' }, 400); }
+        catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
         if (durationHours <= 0) return json({ error: 'The end time must be later than the start time.' }, 400);
         if (durationHours > 1) return json({ error: 'Short Leave is limited to a maximum of 1 hour.' }, 400);
         shortLeaveMonth = `${fromDate.slice(0, 7)}-01`;
@@ -824,7 +824,7 @@ Deno.serve(async (req) => {
       }else{
         if(fromDate!==toDate)return json({error:'Short Leave must be for one date only.'},400);
         startTime=String(body?.startTime||existing?.start_time||'');endTime=String(body?.endTime||existing?.end_time||'');
-        try{durationHours=calculateShortLeaveHours(startTime,endTime);}catch(error){return json({error:error.message||'Enter valid Short Leave times.'},400);}
+        try{durationHours=calculateShortLeaveHours(startTime,endTime);}catch(error){return json({error:error instanceof Error?error.message:String(error)},400);}
         if(durationHours<=0||durationHours>1)return json({error:'Short Leave must be greater than 0 and no more than 1 hour.'},400);
         shortLeaveMonth=fromDate.slice(0,7)+'-01';
         const {data:used,error:usedError}=await service.from('leave_applications').select('id,short_leave_slot').eq('user_id',target.user_id).eq('leave_type','short_leave').eq('short_leave_month',shortLeaveMonth).in('status',['pending','approved']);
