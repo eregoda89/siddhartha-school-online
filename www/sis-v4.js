@@ -358,19 +358,21 @@
     const email=prompt('Email',record.email||'');if(email===null)return;
     const subjects=prompt('Subjects (comma separated)',(record.subjects||[]).join(', '));if(subjects===null)return;
     const address=prompt('Address',record.address||'');if(address===null)return;
+    const staffCategory=prompt('Staff category: teaching / non_academic / unclassified',record.staffCategory||'unclassified');if(staffCategory===null)return;
+    if(!['teaching','non_academic','unclassified'].includes(staffCategory.trim().toLowerCase()))return alert('Invalid staff category.');
     try{
-      const result=await sisInvoke({action:'staff-profile-update',username,fullName,staffId,designation,phone,email,subjects,address});
-      Object.assign(record,result.user||{fullName,staffId,designation,phone,email,subjects:subjects.split(',').map(x=>x.trim()).filter(Boolean),address});
+      const result=await sisInvoke({action:'staff-profile-update',username,fullName,staffId,designation,phone,email,subjects,address,staffCategory:staffCategory.trim().toLowerCase()});
+      Object.assign(record,result.user||{fullName,staffId,designation,phone,email,subjects:subjects.split(',').map(x=>x.trim()).filter(Boolean),address,staffCategory:staffCategory.trim().toLowerCase()});
       render();alert('Staff information updated.');
     }catch(error){alert('Could not update staff information: '+error.message);}
   };
 
   function sisTeacherInfoPage() {
     const records=(db.users||[]).filter(u=>['principal','teacher','class_teacher','assistant'].includes(u.role));
-    const headers=['Staff ID','Name','Role','Designation','Subjects','Assigned Classes','Phone','Email','Address',...sisCustomFieldDefs('teachers').map(f=>f.label),...(sisManager()?['Actions']:[])];
+    const headers=['Staff ID','Name','Role','Staff Category','Designation','Subjects','Assigned Classes','Phone','Email','Address',...sisCustomFieldDefs('teachers').map(f=>f.label),...(sisManager()?['Actions']:[])];
     const rows=records.map(u=>{
       const actions=sisManager()?'<button class="secondary" onclick="sisEditTeacherProfile(\''+encodeURIComponent(u.name)+'\')">Edit Profile</button> <button class="secondary" onclick="sisEditTeacherCustomFields(\''+encodeURIComponent(u.name)+'\')">Edit Extra Fields</button>':'—';
-      return [sisEsc(u.staffId||'—'),sisEsc(u.fullName||u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.designation||'—'),sisEsc((u.subjects||[]).join(', ')||'—'),sisEsc((u.classes||[]).join(', ')||'All / View only'),sisEsc(u.phone||'—'),sisEsc(u.email||'—'),sisEsc(u.address||'—'),...sisCustomFieldDefs('teachers').map(f=>sisEsc(db.staffCustomData?.[u.name]?.[f.key]??'—')),...(sisManager()?[actions]:[])];
+      return [sisEsc(u.staffId||'—'),sisEsc(u.fullName||u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.staffCategory||'unclassified'),sisEsc(u.designation||'—'),sisEsc((u.subjects||[]).join(', ')||'—'),sisEsc((u.classes||[]).join(', ')||'All / View only'),sisEsc(u.phone||'—'),sisEsc(u.email||'—'),sisEsc(u.address||'—'),...sisCustomFieldDefs('teachers').map(f=>sisEsc(db.staffCustomData?.[u.name]?.[f.key]??'—')),...(sisManager()?[actions]:[])];
     });
     return '<section class="panel"><div class="sectionHead"><div><h2>Teacher Information</h2><p>'+records.length+' staff accounts · profile and custom information</p></div><button class="secondary" onclick="SISExport.printCurrent()">Print / Save PDF</button></div>'+table(headers,rows)+'</section>'+sisCustomFieldEditor('teachers');
   }
@@ -389,6 +391,7 @@
         <label>Full Name<input id="newfull" type="text" placeholder="Staff full name" required></label>
         <label>Staff ID<input id="newstaff" placeholder="Staff ID"></label>
         <label>Role<select id="role">${roleHtml}</select></label>
+        <label>Staff Category<select id="newstaffcategory"><option value="teaching">Teaching Staff</option><option value="non_academic">Non-academic Staff</option><option value="unclassified">Unclassified</option></select></label>
         <label>Designation<input id="newdesignation" placeholder="e.g. Teacher"></label>
         <label>Phone<input id="newphone" placeholder="Contact number"></label>
         <label>Email<input id="newemail" type="email" placeholder="Optional email"></label>
@@ -398,7 +401,7 @@
       <div class="sis-class-assign"><b>Assign classes (Class Teacher only)</b><div>${classes.map(c => `<label><input type="checkbox" class="assign" value="${sisEsc(c)}"> ${sisEsc(c)}</label>`).join('')}</div></div>
       <div class="tools"><button type="submit">Create / Update Account</button><button type="button" class="secondary" onclick="go('teacherBulk')">Bulk Upload Accounts</button></div></form>
     </section>
-    <section class="panel"><h3>Staff Directory</h3>${table(['Name','Username','Role','Classes','Staff ID','Phone','Email'], records.map(u => [sisEsc(u.fullName || u.name),sisEsc(u.name),sisEsc(sisRoleLabel(u.role)),sisEsc((u.classes || []).join(', ') || '—'),sisEsc(u.staffId || '—'),sisEsc(u.phone || '—'),sisEsc(u.email || '—')]))}</section>`;
+    <section class="panel"><h3>Staff Directory</h3>${table(['Name','Username','Role','Staff Category','Classes','Staff ID','Phone','Email'], records.map(u => [sisEsc(u.fullName || u.name),sisEsc(u.name),sisEsc(sisRoleLabel(u.role)),sisEsc(u.staffCategory||'unclassified'),sisEsc((u.classes || []).join(', ') || '—'),sisEsc(u.staffId || '—'),sisEsc(u.phone || '—'),sisEsc(u.email || '—')]))}</section>`;
   }
 
   function sisLeaveTypeOptions() {
@@ -663,6 +666,7 @@
 
   const sisPages = {
     sisDashboard: sisDashboardPage,
+    schoolAnalytics: () => window.SISAnalytics ? window.SISAnalytics.render() : '<section class="panel"><p>Analytics module unavailable.</p></section>',
     studentInfo: sisStudentsPage,
     teacherInfo: sisTeacherInfoPage,
     leaveApply: sisLeaveApplyPage,
